@@ -341,7 +341,7 @@ type = "slider"
 rect = [50, 3, 66, 8]
 value = "volume"
 track = { file = "controls/volume.svg", first = [0, 0, 66, 8], step = [0, 8], count = 28 }
-thumb = { normal = { file = "controls/volume.svg", area = [0, 226, 13, 8] }, pressed = { file = "controls/volume.svg", area = [15, 226, 13, 8] } }
+thumb = { normal = { file = "controls/volume.svg", area = [0, 225, 13, 9] }, pressed = { file = "controls/volume.svg", area = [15, 225, 13, 9] } }
 thumb_len = 13
 reset = 200
 wheel_step = 8
@@ -355,7 +355,7 @@ normal = { file = "controls/balance.svg", area = [0, 0, 39, 8] }
 
 [[shade_bars.eq.element]]
 type = "slider"
-rect = [150, 3, 39, 8]
+rect = [150, 4, 39, 8]
 value = "balance"
 thumb = { normal = { file = "controls/balance.svg", area = [0, 10, 13, 8] }, pressed = { file = "controls/balance.svg", area = [15, 10, 13, 8] } }
 thumb_len = 13
@@ -996,12 +996,10 @@ empty_press = "move"
 size = [275, 116]
 see_through = true
 cursor = "eqnormal"
-title_bar = "title"
-title_letters = { normal = "title/name-eq.svg" }
 
 [[window.normal.element]]
 type = "image"
-rect = [0, 18, 275, 98]
+rect = [0, 0, 275, 116]
 normal = "eq/body.svg"
 
 [[window.normal.element]]
@@ -1009,6 +1007,23 @@ type = "drag"
 rect = [0, 0, 275, 18]
 double = "toggle-eq-shade"
 cursor = "eqtitle"
+
+[[window.normal.element]]
+type = "button"
+rect = [254, 3, 8, 8]
+normal = { file = "eq/shade.svg", area = [0, 0, 8, 8] }
+pressed = { file = "eq/shade.svg", area = [8, 0, 8, 8] }
+click = "toggle-eq-shade"
+tip = "Toggle Windowshade Mode"
+
+[[window.normal.element]]
+type = "button"
+rect = [264, 3, 8, 8]
+normal = { file = "eq/close.svg", area = [0, 0, 8, 8] }
+pressed = { file = "eq/close.svg", area = [8, 0, 8, 8] }
+click = "toggle-eq-window"
+cursor = "eqclose"
+tip = "Close"
 
 [[window.normal.element]]
 type = "toggle"
@@ -1187,33 +1202,11 @@ shade_bar = "eq"
 [[window.bar_button]]
 type = "button"
 corner = "right"
-rect = [12, 5, 8, 8]
-normal = { file = "title/shade.svg", area = [0, 0, 8, 8] }
-pressed = { file = "title/shade.svg", area = [8, 0, 8, 8] }
-click = "toggle-eq-shade"
-tip = "Toggle Windowshade Mode"
-hide = "shaded"
-
-[[window.bar_button]]
-type = "button"
-corner = "right"
-rect = [2, 5, 8, 8]
-normal = { file = "title/close.svg", area = [0, 0, 8, 8] }
-pressed = { file = "title/close.svg", area = [8, 0, 8, 8] }
-click = "toggle-eq-window"
-cursor = "eqclose"
-tip = "Close"
-hide = "shaded"
-
-[[window.bar_button]]
-type = "button"
-corner = "right"
 rect = [12, 3, 8, 8]
 normal = { file = "title/shade.svg", area = [0, 0, 8, 8] }
 pressed = { file = "title/shade.svg", area = [8, 0, 8, 8] }
 click = "toggle-eq-shade"
 tip = "Toggle Windowshade Mode"
-show = "shaded"
 
 [[window.bar_button]]
 type = "button"
@@ -1224,7 +1217,6 @@ pressed = { file = "title/close.svg", area = [8, 0, 8, 8] }
 click = "toggle-eq-window"
 cursor = "eqclose"
 tip = "Close"
-show = "shaded"
 
 # --- playlist ---
 

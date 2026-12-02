@@ -1,7 +1,7 @@
 """Generates Popamp Steel: SVG pictures, pixel fonts and skin.toml, a skin for Popamp 1.4.0.
 
-Every window wears one shared navy title bar ([bars.title]) and only its name
-differs; the shaded windows share one shade bar. The controls are drawn once
+Every window but the equalizer wears one shared navy title bar ([bars.title]) and
+only its name differs (the equalizer keeps its tab, as in the original); the shaded windows share one shade bar. The controls are drawn once
 each, in controls/, at the size the main window's bar view needs, and every
 window and view takes them from there.
 
@@ -406,17 +406,21 @@ def toggle(mode, name, place):
          tip=tip)
 
 
-def volume_slider(mode, place):
+def volume_slider(mode, place, drop=0):
+    """The volume; its thumb `drop` pixels below the track's middle (up to 2: the sheet's empty rows above the
+    thumb), so that on a dark bar it sits on the groove's lit half."""
+    w, h = VOL_THUMB
     T.el(mode, type="slider", **place, value="volume",
          track={"file": "controls/volume.svg", "first": [0, 0, VOLUME_W, VOLUME_H], "step": [0, VOLUME_H],
                 "count": VOLUME_FRAMES},
-         thumb=look_pair("controls/volume.svg", 0, VOL_THUMB_Y, *VOL_THUMB), thumb_len=VOL_THUMB[0], reset=200,
+         thumb=look_pair("controls/volume.svg", 0, VOL_THUMB_Y - drop, w, h + drop), thumb_len=w, reset=200,
          wheel_step=8, cursor="volbal", tip="Volume")
 
 
-def balance_slider(mode, x, y):
+def balance_slider(mode, x, y, drop=0):
+    """The balance; its thumb `drop` pixels below the track's middle, as the volume's."""
     T.el(mode, type="image", rect=[x, y, BALANCE_W, VOLUME_H], normal=part("controls/balance.svg", 0, 0, BALANCE_W, VOLUME_H))
-    T.el(mode, type="slider", rect=[x, y, BALANCE_W, VOLUME_H], value="balance",
+    T.el(mode, type="slider", rect=[x, y + drop, BALANCE_W, VOLUME_H], value="balance",
          thumb=look_pair("controls/balance.svg", 0, VOLUME_H + 2, *VOL_THUMB), thumb_len=VOL_THUMB[0], reset=0, detent=16,
          cursor="volbal", tip="Balance")
 
@@ -435,7 +439,7 @@ BAR = 18
 BAR_LEFT, BAR_RIGHT = 23, 40  # the corners' widths: the grooves start 19 from the left end and stop 36 from the right
 NAME_GAP = 7  # between a groove's end and the name
 TITLE_SIZE = 13
-NAMES = {"main": "POPAMP", "eq": "EQUALIZER", "playlist": "PLAYLIST", "library": "MEDIA LIBRARY"}
+NAMES = {"main": "POPAMP", "playlist": "PLAYLIST", "library": "MEDIA LIBRARY"}
 BAR_ROWS = (OUTLINE,) + TITLE_ROWS[1:]
 
 
@@ -507,10 +511,14 @@ def small(name):
 CLOSE_AT, SECOND_AT, THIRD_AT, MENU_AT = 2, 12, 22, 7
 
 
-def bar_buttons(buttons, shaded=True):
+def bar_buttons(buttons, shaded=True, titled=True):
     """The window's buttons on its title bar, and a pixel higher on its 14 high shade bar if it has one:
-    (corner, distance, picture, what it does) each."""
-    views = (({"hide": "shaded"}, 5), ({"show": "shaded"}, 3)) if shaded else (({}, 5),)
+    (corner, distance, picture, what it does) each. A window without a title bar (`titled` false) has them
+    on its shade bar only."""
+    if not titled:
+        views = (({}, 3),)
+    else:
+        views = (({"hide": "shaded"}, 5), ({"show": "shaded"}, 3)) if shaded else (({}, 5),)
     for view, y in views:
         for corner, at, name, kv in buttons:
             T.table("[[window.bar_button]]", type="button", corner=corner, rect=[at, y, 8, 8], **small(name), **kv, **view)
@@ -615,8 +623,9 @@ def eq_shade():
     key, head = "eq", "[[shade_bars.eq.element]]"
     shade_bar_toml(key, "toggle-eq-shade", "eqtitle")
     T.el(head, type="image", rect=[10, 0, name_width("EQ", 10), SHADE_H], normal="shade/name-eq.svg")
-    volume_slider(head, {"rect": [50, 3, VOLUME_W, VOLUME_H]})
-    balance_slider(head, 150, 3)
+    # On the navy bar only the grooves' lit lower half shows: the thumbs sit on it, in the middle of the bar.
+    volume_slider(head, {"rect": [50, 3, VOLUME_W, VOLUME_H]}, drop=1)
+    balance_slider(head, 150, 3, drop=1)
 
 
 def playlist_shade():
@@ -641,10 +650,11 @@ TRANSPORT_Y = 95
 TRANSPORT_X = (28, 50, 73, 96, 118, 142)
 
 
-def body_art(path, draw):
-    """A 275 x 116 window's body under the title bar; `draw` adds to it in window coordinates."""
-    svg = Svg(W, H - BAR)
-    svg.add(f'<g transform="translate(0,-{BAR})">')
+def body_art(path, draw, top=BAR):
+    """A 275 x 116 window's body from `top` down, under the title bar by default; `draw` adds to it in window
+    coordinates."""
+    svg = Svg(W, H - top)
+    svg.add(f'<g transform="translate(0,-{top})">')
     svg.add(f"<g {clip(svg, WINDOW)}>")
     draw(svg)
     svg.add("</g>")
@@ -842,9 +852,11 @@ PREAMP_X = 26
 BAND_X = [84 + 18 * i for i in range(10)]
 # The sliders' thumbs run between these centres: +12 dB, 0 dB, -12 dB.
 EQ_TOP, EQ_MID, EQ_LOW = 42, 68, 95
-# The panel the sliders stand in, its top under the title bar.
-EQ_PANEL = "M8.5 18 H262.5 V108.5 A3 3 0 0 1 259.5 111.5 H12.5 A4 4 0 0 1 8.5 107.5 Z"
-EQ_PANEL_EDGE = "M8.5 18 V107.5 A4 4 0 0 0 12.5 111.5 H259.5 A3 3 0 0 0 262.5 108.5 V18"
+# The panel the sliders stand in, with a tab on its top for the window's name: the equalizer has no title bar.
+EQ_PANEL = ("M21.5 17.5 L28.5 5.5 H87.5 L94.5 17.5 H258.5 A4 4 0 0 1 262.5 21.5 V108.5 A3 3 0 0 1 259.5 111.5 "
+            "H12.5 A4 4 0 0 1 8.5 107.5 V24 A6.5 6.5 0 0 1 15 17.5 Z")
+# Its own shade and close buttons on the body, flat and grey: (picture, distance from the right, glyph).
+EQ_CORNER_BUTTONS = (("shade", 21, GLYPH_MIN), ("close", 11, GLYPH_CLOSE))
 GRAPH = (82, 18)
 
 
@@ -852,8 +864,9 @@ def eq_body(svg):
     svg.add(f'<rect width="{W}" height="{H}" fill="{svg.grad(("#e4e4ea", "#c2c7d2", "#bbc1cc", "#c8ccd6"))}"/>')
     columns(svg, 1, 0, H, ("#aab1bd", "#f0f0f3", "#d9dbe2"))
     columns(svg, W - 4, 0, H, ("#ced1da", "#f0f0f3", "#b2b8c4"))
-    svg.add(f'<path d="{EQ_PANEL}" fill="{svg.grad(("#f6f6f8", "#eeeef1", "#c8ccd6", "#bdc3ce"))}"/>')
-    svg.add(f'<path d="{EQ_PANEL_EDGE}" fill="none" stroke="{OUTLINE}"/>')
+    bands(svg, 0, 1, W, ("#989eac", "#f6f6f8"))
+    svg.add(f'<path d="{EQ_PANEL}" fill="{svg.grad(("#f6f6f8", "#eeeef1", "#c8ccd6", "#bdc3ce"))}" stroke="{OUTLINE}"/>')
+    svg.add(pf.svg_text(pf.DISPLAY, "EQUALIZER", 58, 9, "#1e232d", gap=2, anchor="middle"))
     # Shading below 0 dB, the scale and the sliders' grooves.
     svg.add(f'<rect x="10" y="{EQ_MID}" width="252" height="{101 - EQ_MID}" fill="#8a929f" opacity="0.12"/>')
     db_scale(svg)
@@ -872,7 +885,9 @@ def eq_body(svg):
 
 
 def eq_art():
-    body_art("eq/body.svg", eq_body)
+    body_art("eq/body.svg", eq_body, top=0)
+    for name, _, glyph in EQ_CORNER_BUTTONS:
+        box_button(f"eq/{name}.svg", glyph.replace(INK, "#7f8794"), faces=("#ffffff00", "#ffffff00"), border="none")
     graph_art()
 
 
@@ -922,10 +937,15 @@ def graph_art():
 
 def eq_toml():
     window_head("equalizer", id="equalizer", placement="docked", empty_press="move")
-    normal_view([W, H], "eq", see_through=True, cursor="eqnormal")
+    T.table("[window.normal]", size=[W, H], see_through=True, cursor="eqnormal")
     n = "normal"
-    T.el(n, type="image", rect=[0, BAR, W, H - BAR], normal="eq/body.svg")
+    T.el(n, type="image", rect=[0, 0, W, H], normal="eq/body.svg")
     T.el(n, type="drag", rect=[0, 0, W, BAR], double="toggle-eq-shade", cursor="eqtitle")
+    shade, close = EQ_CORNER_BUTTONS
+    T.el(n, type="button", rect=[W - shade[1], 3, 8, 8], **look2("eq/shade.svg", 8, 8), click="toggle-eq-shade",
+         tip="Toggle Windowshade Mode")
+    T.el(n, type="button", rect=[W - close[1], 3, 8, 8], **look2("eq/close.svg", 8, 8), click="toggle-eq-window",
+         cursor="eqclose", tip="Close")
     T.el(n, type="toggle", rect=[16, 21, 25, EQ_BUTTON_H], **eq_button_look(0), flag="eq-on", click="toggle-eq",
          tip="Toggle Equalizer")
     T.el(n, type="toggle", rect=[41, 21, 34, EQ_BUTTON_H], **eq_button_look(1), flag="eq-autoload",
@@ -941,7 +961,7 @@ def eq_toml():
              thumb=look_pair("controls/eq-slider.svg", 0, 0, kw, kh), thumb_len=kh, reset=31, wheel_step=-2,
              cursor="eqslid", menu="eq-presets")
     T.table("[window.shade]", size=[W, SHADE_H], cursor="eqnormal", shade_bar="eq")
-    bar_buttons((shade_button("toggle-eq-shade"), close_button("toggle-eq-window", "eqclose")))
+    bar_buttons((shade_button("toggle-eq-shade"), close_button("toggle-eq-window", "eqclose")), titled=False)
 
 
 # --- playlist -------------------------------------------------------------------------------------

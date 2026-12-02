@@ -17,8 +17,9 @@ version 1, for Popamp 1.4.0 or newer. All artwork is the skin's own.
 ## Its files
 
 - `skin.toml`: the windows, their elements and the colour sets.
-- `title/`: the navy title bar every window shares, its buttons and each
-  window's name; the windows differ only in their name.
+- `title/`: the navy title bar the windows share, its buttons and each
+  window's name; the windows differ only in their name. The equalizer has
+  no title bar: its name is on a tab, with its own buttons beside it.
 - `shade/`: the strip a shaded window becomes, the same for every window,
   with the grooves and displays set into it.
 - `controls/`: the controls, one file each, with all their states:
