@@ -128,7 +128,8 @@ class Toml:
             self.lines.append(f"{k} = {val(v)}")
 
     def el(self, mode, **kv):
-        self.table(f"[[window.{mode}.element]]", **kv)
+        """An element of the window view `mode`, or of the table named in full ("[[shade_bars.x.element]]")."""
+        self.table(mode if mode.startswith("[[") else f"[[window.{mode}.element]]", **kv)
 
     def save(self):
         with open(os.path.join(OUT, "skin.toml"), "w") as f:

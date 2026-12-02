@@ -1,9 +1,14 @@
-"""Generates Popamp Steel: SVG pictures, pixel fonts and skin.toml.
+"""Generates Popamp Steel: SVG pictures, pixel fonts and skin.toml, a skin for Popamp 1.4.0.
+
+Every window wears one shared navy title bar ([bars.title]) and only its name
+differs; the shaded windows share one shade bar. The controls are drawn once
+each, in controls/, at the size the main window's bar view needs, and every
+window and view takes them from there.
 
 Usage: python3 -I -B tools/gen_steel_skin.py .
 Needs python3-fonttools and fonts-dejavu-core.
 The layout and colours follow the silver-and-navy "modern" players of the
-2000s; the artwork, fonts and name are Popamp's own. The window title is
+2000s; the artwork, fonts and name are Popamp's own. The window names are
 DejaVu Sans Condensed Bold outlines; display texts are own pixel fonts.
 """
 import colorsys
@@ -167,18 +172,15 @@ ICONS = {
 }
 
 
-# --- buttons --------------------------------------------------------------------------------
-def round_button(name, d, icon, s):
-    """normal, pressed and the hit disc side by side, each d x d."""
-    svg = Svg(3 * d, d)
+# --- faces -------------------------------------------------------------------------------------
+# Each draws one state of a control at (ox, oy) in the picture `svg`.
+def round_face(svg, ox, oy, d, icon, s, down):
+    """A round transport button d x d: a domed face and its icon."""
     c, r = d / 2, d / 2 - 2.5
-    for i, face in enumerate((FACE, FACE_DOWN)):
-        svg.add(f'<g transform="translate({i * d},0)">')
-        disc(svg, c, c, r, r, face)
-        svg.add(ICONS[icon](c + 0.5 * i, c + 0.5 * i, s))
-        svg.add("</g>")
-    svg.add(f'<circle cx="{2 * d + c}" cy="{c}" r="{r + 1}" fill="#000000"/>')
-    svg.save(name)
+    svg.add(f'<g transform="translate({ox},{oy})">')
+    disc(svg, c, c, r, r, FACE_DOWN if down else FACE)
+    svg.add(ICONS[icon](c + (0.5 if down else 0), c + (0.5 if down else 0), s))
+    svg.add("</g>")
 
 
 def box_button(name, glyph, w=8, h=8, faces=("#f1f1f5", "#b5bbc5"), border=OUTLINE):
@@ -192,162 +194,43 @@ def box_button(name, glyph, w=8, h=8, faces=("#f1f1f5", "#b5bbc5"), border=OUTLI
     svg.save(name)
 
 
-def pill(name, w, h, text, faces, text_colors, on_faces=None, states=4, border=OUTLINE):
-    """A rounded caption button: normal, pressed, on, on_pressed."""
-    svg = Svg(w * states, h)
+def pill_face(svg, ox, oy, w, h, text, face, text_color, down, border=OUTLINE):
+    """A rounded caption button."""
+    svg.add(f'<g transform="translate({ox},{oy})">')
+    svg.add(rrect(0.5, 0.5, w - 1, h - 1, (h - 1) / 2, svg.grad(face[::-1] if down else face), border))
+    svg.add(rrect(2, 1.5, w - 4, h / 2 - 1.5, h / 4, "#ffffff", extra=' opacity="0.25"'))
+    svg.add(pf.svg_text(pf.DISPLAY, text, w / 2 + (0.5 if down else 0), (h - 6) // 2 + (1 if down else 0), text_color,
+                        anchor="middle"))
+    svg.add("</g>")
+
+
+def pill_states(svg, ox, oy, w, h, text, faces, text_colors, on_faces=None, states=4, border=OUTLINE):
+    """normal, pressed, on, on_pressed side by side, 2 apart."""
     for i in range(states):
         on, down = i >= 2, i in (1, 3)
-        face = (on_faces if on else faces)
-        svg.add(f'<g transform="translate({i * w},0)">')
-        svg.add(rrect(0.5, 0.5, w - 1, h - 1, (h - 1) / 2, svg.grad(face[::-1] if down else face), border))
-        svg.add(rrect(2, 1.5, w - 4, h / 2 - 1.5, h / 4, "#ffffff", extra=' opacity="0.25"'))
-        svg.add(pf.svg_text(pf.DISPLAY, text, w / 2 + (0.5 if down else 0), (h - 6) // 2 + (1 if down else 0),
-                            text_colors[1 if on else 0], anchor="middle"))
-        svg.add("</g>")
-    svg.save(name)
+        pill_face(svg, ox + i * (w + 2), oy, w, h, text, on_faces if on else faces, text_colors[1 if on else 0], down, border)
 
 
-def thumb(name, w, h):
-    svg = Svg(2 * w, h)
+def thumb_face(svg, ox, oy, w, h, face):
+    svg.add(rrect(ox + 0.75, oy + 0.75, w - 1.5, h - 1.5, min(w, h) / 2 - 0.75, svg.grad(face), OUTLINE, 1.5))
+
+
+def thumb_pair(svg, ox, oy, w, h):
     for i, face in enumerate((FACE, FACE_DOWN)):
-        svg.add(f'<g transform="translate({i * w},0)">')
-        svg.add(rrect(0.75, 0.75, w - 1.5, h - 1.5, min(w, h) / 2 - 0.75, svg.grad(face), OUTLINE, 1.5))
-        svg.add("</g>")
-    svg.save(name)
+        thumb_face(svg, ox + i * (w + 2), oy, w, h, face)
 
 
-GLYPH_MENU = f'<path d="M2 2h4v1h-4z M2 4h4v1h-4z M2 6h4v1h-4z" fill="{INK}"/>'
-GLYPH_MIN = f'<rect x="2" y="4" width="4" height="2" fill="{INK}"/>'
-GLYPH_SHADE = f'<rect x="2" y="2" width="4" height="2" fill="{INK}"/><rect x="2" y="5" width="4" height="1" fill="{INK}"/>'
-GLYPH_CLOSE = f'<path d="M2 2 L6 6 M6 2 L2 6" stroke="{INK}" stroke-width="1.2"/>'
-GLYPH_MAX = f'<path d="M2 2h4v2h-4z M2 4h1v1h-1z M5 4h1v1h-1z M2 5h4v1h-4z" fill="{INK}"/>'
+def knob_face(svg, ox, oy, w, h, face):
+    svg.add(f'<ellipse cx="{ox + w / 2}" cy="{oy + h / 2}" rx="{w / 2 - 0.75}" ry="{h / 2 - 0.75}" fill="{svg.grad(face)}" '
+            f'stroke="{OUTLINE}" stroke-width="1.5"/>')
+    svg.add(f'<ellipse cx="{ox + w / 2 - 1}" cy="{oy + h / 2 - 1.5}" rx="2.5" ry="1.8" fill="#ffffff" opacity="0.8"/>')
 
 
-# --- main window ------------------------------------------------------------------------------
-W, H = 275, 116
-# The display, its edge between the outline and the dots.
-MAIN_LCD = ("M5 28 A6 6 0 0 1 11 22 H264 A6 6 0 0 1 270 28 V49 A5 5 0 0 1 265 54 H115 "
-            "C109 54 106.5 56.5 105 60.5 L103.8 64 C102.8 67 101 68 98 68 H9 A4 4 0 0 1 5 64 Z")
-WINDOW = f"M0 4 A4 4 0 0 1 4 0 H{W - 4} A4 4 0 0 1 {W} 4 V{H - 4} A4 4 0 0 1 {W - 4} {H} H4 A4 4 0 0 1 0 {H - 4} Z"
-# Where the transport buttons' centres are, and their size.
-TRANSPORT_Y, TRANSPORT_D = 95, 23
-TRANSPORT = (
-    ("prev", 28, 6, {"click": "previous", "shift": "back5s", "ctrl": "start-of-list"}, "previous", "Previous"),
-    ("play", 50, 7, {"click": "play", "shift": "open-file", "ctrl": "open-url"}, "play", "Play"),
-    ("pause", 73, 6, {"click": "pause"}, "pause", "Pause"),
-    ("stop", 96, 5.5, {"click": "stop", "shift": "stop-fadeout", "ctrl": "stop-after-current"}, "stop", "Stop"),
-    ("next", 118, 6, {"click": "next", "shift": "fwd5s", "ctrl": "end-of-list"}, "next", "Next"),
-    ("eject", 142, 6.5, {"click": "open-file", "shift": "open-folder", "ctrl": "open-url"}, "eject", "Open"),
-)
-
-
-def titled_grips(svg, text, cx, x0, x1, size, base=13):
-    """The title lettering centred on cx with grips from x0 and to x1."""
-    half = BOLD.text_path(text, size)[1] / 2
-    grip(svg, x0, cx - half - 7, 6)
-    grip(svg, cx + half + 7, x1, 6)
-    title_text(svg, text, cx, base, size)
-
-
-def main_art():
-    svg = Svg(W, H)
-    svg.add(f"<g {clip(svg, WINDOW)}>")
-    bands(svg, 0, 0, W, TITLE_ROWS)
-    titled_grips(svg, "POPAMP", 134, 19, 239, 13)
-    # Silver round the display, the seek bar and the transport.
-    bands(svg, 0, 18, W, ("#d4d7df", "#afb6c2", "#6d7685"))
-    svg.add(f'<rect x="0" y="21" width="{W}" height="59" fill="{svg.grad(("#e8e9ee", "#f1f1f4", "#d6d9e0", "#c0c5d0"))}"/>')
-    bands(svg, 0, 80, W, LOW_ROWS)
-    lcd(svg, MAIN_LCD)
-    # Seek groove.
-    svg.add(rrect(14, 73, 252, 7, 3, svg.grad(("#7a8290", "#aab0bc", "#000000", "#616976", "#8d93a2", "#cfd2db"))))
-    svg.add(f'<rect x="16" y="79" width="248" height="1" fill="#ffffff"/>')
-    # The lighter panel under the toggles, its top left corner sloping in.
-    pod = "M275 85 H170 Q162 85 160 92 L153 116 H275 Z"
-    svg.add(f"<g {clip(svg, pod)}>")
-    bands(svg, 150, 85, 125, ("#0f151e",) + POD_ROWS)
-    svg.add("</g>")
-    svg.add(f'<path d="M275 85.5 H170 Q162.5 85.5 160.5 92 L153.5 116" fill="none" stroke="#0f151e"/>')
-    svg.add('<path d="M276 86.5 H170 Q163.5 86.5 161.5 93 L154.5 116" fill="none" stroke="#ffffff" opacity="0.8"/>')
-    # Volume and balance grooves; the volume's fill comes with its track.
-    svg.add(rrect(176, 63, 39, 4, 2, "#000000"))
-    svg.add(rrect(177, 65, 37, 2, 1, "#aab1be"))
-    # The raised oval holding EQ and PL.
-    svg.add(rrect(221.5, 57.5, 42, 16, 8, svg.grad(("#ffffff", "#e0e2e7", "#9ea5b2")), "#727b8a"))
-    # Edges of the window body.
-    columns(svg, 1, 18, H - 19, ("#9ca3b0", "#bbc1cc", "#959daa"))
-    columns(svg, W - 4, 18, H - 19, ("#8b93a0", "#b9bfcb", "#dfe0e6"))
-    # Display furniture: level ticks, captions.
-    for y in (27, 35, 43, 51, 59):
-        svg.add(f'<rect x="13" y="{y}" width="3" height="1" fill="{LCD_TEXT}"/>')
-    svg.add(pf.svg_text(pf.TINY, "KBPS", 131, 44, LCD_TEXT))
-    svg.add(pf.svg_text(pf.TINY, "KHZ", 171, 44, LCD_TEXT))
-    # Resize-style grip at the lower right corner.
-    for k in range(4):
-        svg.add(f'<path d="M{259 + 3 * k} 113 L{271} {101 + 3 * k}" stroke="#4c5361" stroke-width="1.2"/>')
-    svg.add("</g>")
-    svg.add(f'<path d="M0.5 4.5 A4 4 0 0 1 4.5 0.5 H{W - 4.5} A4 4 0 0 1 {W - 0.5} 4.5 V{H - 4.5} A4 4 0 0 1 '
-            f'{W - 4.5} {H - 0.5} H4.5 A4 4 0 0 1 0.5 {H - 4.5} Z" fill="none" stroke="{OUTLINE}"/>')
-    svg.save("main/bg.svg")
-
-    for name, _, s, _, _, _ in TRANSPORT:
-        round_button(f"main/{name}.svg", TRANSPORT_D, name, s)
-    for name, glyph in (("menu", GLYPH_MENU), ("min", GLYPH_MIN), ("shade", GLYPH_SHADE), ("close", GLYPH_CLOSE),
-                        ("max", GLYPH_MAX)):
-        box_button(f"common/{name}.svg", glyph)
-    blue = ("#ffffff", "#eef0f4", "#c9ced8")
-    lit = ("#e6efff", "#c4d6f7", "#93acdc")
-    for name, text in (("eq", "EQ"), ("pl", "PL")):
-        pill(f"main/{name}.svg", 15, 11, text, blue, (LINK, LINK), lit, border=RING)
-    for name, text in (("stereo", "STEREO"), ("mono", "MONO")):
-        w = pf.width(pf.TINY, text)
-        s = Svg(2 * w, 5)
-        for i, color in enumerate((LCD_DIM, LCD_TEXT)):
-            s.add(pf.svg_text(pf.TINY, text, i * w, 0, color))
-        s.save(f"main/{name}.svg")
-    status_art()
-    volume_art()
-    thumb("main/seek-thumb.svg", 28, 9)
-    thumb("main/vol-thumb.svg", 13, 8)
-    toggle_lamp("main/shuffle.svg", 33, "shuffle")
-    toggle_lamp("main/repeat.svg", 30, "repeat")
-
-
-def status_art():
-    """Playing, paused and stopped, 12 x 9 each: a lamp and the state."""
-    s = Svg(36, 9)
-    for i, glyph in enumerate((
-        "M8 3 h1 v5 h-1 z M9 4 h1 v3 h-1 z M10 5 h1 v1 h-1 z",
-        "M8 3 h1 v5 h-1 z M10 3 h1 v5 h-1 z",
-        "M8 4 h3 v3 h-3 z",
-    )):
-        s.add(f'<g transform="translate({i * 12},0)"><rect x="2" y="1" width="3" height="3" fill="{LCD_TEXT}"/>'
-              f'<path d="{glyph}" fill="{LCD_TEXT}"/></g>')
-    s.save("main/status.svg")
-
-
-VOLUME_W, VOLUME_H, VOLUME_FRAMES = 66, 8, 28
-
-
-def volume_art():
-    """The volume groove, filled blue up to the thumb, one frame per step."""
-    s = Svg(VOLUME_W, VOLUME_H * VOLUME_FRAMES)
-    fill = s.grad(("#2a416f", "#aac4f5", "#5681d4"))
-    for k in range(VOLUME_FRAMES):
-        y = k * VOLUME_H
-        s.add(rrect(0, y + 2, VOLUME_W, 4, 2, "#3c424e"))
-        s.add(rrect(1, y + 4, VOLUME_W - 2, 2, 1, "#aab1be"))
-        f = 6.5 + (VOLUME_W - 13) * k / (VOLUME_FRAMES - 1)
-        s.add(f'<rect x="0" y="{y + 2}" width="{f:.2f}" height="4" rx="2" fill="{fill}"/>')
-    s.save("main/volume.svg")
-
-
-def toggle_lamp(name, w, icon):
-    """A round button with a blue lamp to its right: four states."""
-    s = Svg(4 * w, 22)
+def lamp_states(s, ox, oy, w, icon):
+    """A round button with a blue lamp to its right, w x 22: four states, 2 apart."""
     for i in range(4):
         on, down = i >= 2, i in (1, 3)
-        s.add(f'<g transform="translate({i * w},0)">')
+        s.add(f'<g transform="translate({ox + i * (w + 2)},{oy})">')
         disc(s, 10.5, 11, 8, 8, FACE_DOWN if down else FACE)
         if icon == "shuffle":
             dx = 0.5 if down else 0
@@ -367,24 +250,477 @@ def toggle_lamp(name, w, icon):
             s.add(f'<circle cx="{lx}" cy="11" r="3.2" fill="{s.grad(("#c7cfe0", "#8c99b5"))}" stroke="#7d879c" '
                   f'stroke-width="0.6"/>')
         s.add("</g>")
-    s.save(name)
+
+
+def slider_groove(svg, x, y, w):
+    """A slider's thin groove across `w`, for an 8 high thumb at `y`."""
+    svg.add(rrect(x, y + 2, w, 4, 2, "#3c424e"))
+    svg.add(rrect(x + 1, y + 4, w - 2, 2, 1, "#aab1be"))
+
+
+GLYPH_MENU = f'<path d="M2 2h4v1h-4z M2 4h4v1h-4z M2 6h4v1h-4z" fill="{INK}"/>'
+GLYPH_MIN = f'<rect x="2" y="4" width="4" height="2" fill="{INK}"/>'
+GLYPH_SHADE = f'<rect x="2" y="2" width="4" height="2" fill="{INK}"/><rect x="2" y="5" width="4" height="1" fill="{INK}"/>'
+GLYPH_CLOSE = f'<path d="M2 2 L6 6 M6 2 L2 6" stroke="{INK}" stroke-width="1.2"/>'
+GLYPH_MAX = f'<path d="M2 2h4v2h-4z M2 4h1v1h-1z M5 4h1v1h-1z M2 5h4v1h-4z" fill="{INK}"/>'
+
+
+# --- the controls -------------------------------------------------------------------------------
+# Each control is drawn once, in controls/, with all its states, at the size the bar view needs (even heights in
+# a 26 high bar), and every window and view takes it from there.
+TRANSPORT_D = 22
+# name, icon size, actions, menu, tip
+TRANSPORT = (
+    ("prev", 6, {"click": "previous", "shift": "back5s", "ctrl": "start-of-list"}, "previous", "Previous"),
+    ("play", 7, {"click": "play", "shift": "open-file", "ctrl": "open-url"}, "play", "Play"),
+    ("pause", 6, {"click": "pause"}, "pause", "Pause"),
+    ("stop", 5.5, {"click": "stop", "shift": "stop-fadeout", "ctrl": "stop-after-current"}, "stop", "Stop"),
+    ("next", 6, {"click": "next", "shift": "fwd5s", "ctrl": "end-of-list"}, "next", "Next"),
+    ("eject", 6.5, {"click": "open-file", "shift": "open-folder", "ctrl": "open-url"}, "eject", "Open"),
+)
+# Rows of controls/transport.svg: normal, pressed, and the disc the mouse hits.
+TRANSPORT_ROWS = {"normal": 0, "pressed": TRANSPORT_D + 2, "hit": 2 * (TRANSPORT_D + 2)}
+# The toggles, one row each in controls/toggles.svg: name, width, height, flag, command, menu, tip.
+TOGGLES = (("shuffle", 33, 22, "shuffle", "toggle-shuffle", "shuffle", "Toggle Shuffle"),
+           ("repeat", 30, 22, "repeat", "toggle-repeat", "repeat", "Toggle Repeat"),
+           ("eq", 15, 12, "eq-window", "toggle-eq-window", None, "Toggle Equalizer"),
+           ("pl", 15, 12, "playlist-window", "toggle-playlist-window", None, "Toggle Playlist Editor"))
+VOLUME_W, VOLUME_H, VOLUME_FRAMES = 66, 8, 28
+VOL_THUMB = (13, 8)
+VOL_THUMB_Y = VOLUME_H * VOLUME_FRAMES + 2
+BALANCE_W = 39
+SEEK_THUMB = (28, 9)
+EQ_KNOB = (11, 10)
+# The equalizer's buttons, one row each in controls/eq-buttons.svg: name, width, how many states.
+EQ_BUTTONS = (("on", 25, 4), ("auto", 34, 4), ("presets", 44, 2))
+EQ_BUTTON_H = 13
+
+
+def toggle_rows():
+    """Each toggle's row in controls/toggles.svg."""
+    rows, y = {}, 0
+    for name, w, h, *_ in TOGGLES:
+        rows[name] = (y, w, h)
+        y += h + 2
+    return rows, y - 2
+
+
+def states(file, x, y, w, h, keys):
+    return {key: part(file, x + k * (w + 2), y, w, h) for k, key in enumerate(keys)}
+
+
+def look_pair(file, x, y, w, h):
+    return states(file, x, y, w, h, ("normal", "pressed"))
+
+
+def look_four(file, x, y, w, h):
+    return states(file, x, y, w, h, ("normal", "pressed", "on", "on_pressed"))
+
+
+def controls_art():
+    d = TRANSPORT_D
+    s = Svg(len(TRANSPORT) * (d + 2) - 2, 3 * (d + 2) - 2)
+    for i, (name, size, *_) in enumerate(TRANSPORT):
+        x = i * (d + 2)
+        round_face(s, x, TRANSPORT_ROWS["normal"], d, name, size, False)
+        round_face(s, x, TRANSPORT_ROWS["pressed"], d, name, size, True)
+        s.add(f'<circle cx="{x + d / 2}" cy="{TRANSPORT_ROWS["hit"] + d / 2}" r="{d / 2 - 1.5}" fill="#000000"/>')
+    s.save("controls/transport.svg")
+
+    rows, height = toggle_rows()
+    s = Svg(4 * (33 + 2) - 2, height)
+    blue = ("#ffffff", "#eef0f4", "#c9ced8")
+    lit = ("#e6efff", "#c4d6f7", "#93acdc")
+    for name, w, h, *_ in TOGGLES:
+        y = rows[name][0]
+        if h == 22:
+            lamp_states(s, 0, y, w, name)
+        else:
+            pill_states(s, 0, y, w, h, name.upper(), blue, (LINK, LINK), lit, border=RING)
+    s.save("controls/toggles.svg")
+
+    s = Svg(VOLUME_W, VOL_THUMB_Y + VOL_THUMB[1])
+    fill = s.grad(("#2a416f", "#aac4f5", "#5681d4"))
+    for k in range(VOLUME_FRAMES):
+        y = k * VOLUME_H
+        s.add(rrect(0, y + 2, VOLUME_W, 4, 2, "#3c424e"))
+        s.add(rrect(1, y + 4, VOLUME_W - 2, 2, 1, "#aab1be"))
+        f = 6.5 + (VOLUME_W - 13) * k / (VOLUME_FRAMES - 1)
+        s.add(f'<rect x="0" y="{y + 2}" width="{f:.2f}" height="4" rx="2" fill="{fill}"/>')
+    thumb_pair(s, 0, VOL_THUMB_Y, *VOL_THUMB)
+    s.save("controls/volume.svg")
+
+    s = Svg(BALANCE_W, VOLUME_H + 2 + VOL_THUMB[1])
+    s.add(rrect(0, 2, BALANCE_W, 4, 2, "#000000"))
+    s.add(rrect(1, 4, BALANCE_W - 2, 2, 1, "#aab1be"))
+    thumb_pair(s, 0, VOLUME_H + 2, *VOL_THUMB)
+    s.save("controls/balance.svg")
+
+    w, h = SEEK_THUMB
+    s = Svg(2 * w + 2, h)
+    thumb_pair(s, 0, 0, w, h)
+    s.save("controls/position.svg")
+
+    w, h = EQ_KNOB
+    s = Svg(2 * w + 2, h)
+    for i, face in enumerate((FACE, FACE_DOWN)):
+        knob_face(s, i * (w + 2), 0, w, h, face)
+    s.save("controls/eq-slider.svg")
+
+    s = Svg(4 * (34 + 2) - 2, len(EQ_BUTTONS) * (EQ_BUTTON_H + 2) - 2)
+    navy = ("#5b74a6", "#3d5588", "#284173")
+    bright = ("#7d9ad4", "#4f6fb6", "#2f4f96")
+    for row, (name, w, n) in enumerate(EQ_BUTTONS):
+        y = row * (EQ_BUTTON_H + 2)
+        if n == 4:
+            pill_states(s, 0, y, w, EQ_BUTTON_H, name.upper(), navy, ("#c5cede", "#ffffff"), bright)
+        else:
+            pill_states(s, 0, y, w, EQ_BUTTON_H, name.upper(), ("#ffffff", "#f2f2f5", "#d3d6de"), (INK, INK), states=2)
+    s.save("controls/eq-buttons.svg")
+
+
+def eq_button_look(row):
+    _, w, n = EQ_BUTTONS[row]
+    keys = ("normal", "pressed", "on", "on_pressed")[:n]
+    return states("controls/eq-buttons.svg", 0, row * (EQ_BUTTON_H + 2), w, EQ_BUTTON_H, keys)
+
+
+def transport_buttons(mode, place, play_cmd="play", play_tip="Play"):
+    """The transport, each button at place(index, name) = {"rect": ...} or {"edges": ...}."""
+    d = TRANSPORT_D
+    for i, (name, _, act, menu, tip) in enumerate(TRANSPORT):
+        x = i * (d + 2)
+        look = {key: part("controls/transport.svg", x, y, d, d) for key, y in TRANSPORT_ROWS.items()}
+        if act["click"] == "play":
+            act, tip = dict(act, click=play_cmd), play_tip
+        T.el(mode, type="button", **place(i, name), normal=look["normal"], pressed=look["pressed"], hit=look["hit"], **act,
+             menu=menu, tip=tip)
+
+
+def toggle(mode, name, place):
+    rows, _ = toggle_rows()
+    y, w, h = rows[name]
+    _, _, _, flag, cmd, menu, tip = next(t for t in TOGGLES if t[0] == name)
+    more = {"menu": menu} if menu else {}
+    T.el(mode, type="toggle", **place(w, h), **look_four("controls/toggles.svg", 0, y, w, h), flag=flag, click=cmd, **more,
+         tip=tip)
+
+
+def volume_slider(mode, place):
+    T.el(mode, type="slider", **place, value="volume",
+         track={"file": "controls/volume.svg", "first": [0, 0, VOLUME_W, VOLUME_H], "step": [0, VOLUME_H],
+                "count": VOLUME_FRAMES},
+         thumb=look_pair("controls/volume.svg", 0, VOL_THUMB_Y, *VOL_THUMB), thumb_len=VOL_THUMB[0], reset=200,
+         wheel_step=8, cursor="volbal", tip="Volume")
+
+
+def balance_slider(mode, x, y):
+    T.el(mode, type="image", rect=[x, y, BALANCE_W, VOLUME_H], normal=part("controls/balance.svg", 0, 0, BALANCE_W, VOLUME_H))
+    T.el(mode, type="slider", rect=[x, y, BALANCE_W, VOLUME_H], value="balance",
+         thumb=look_pair("controls/balance.svg", 0, VOLUME_H + 2, *VOL_THUMB), thumb_len=VOL_THUMB[0], reset=0, detent=16,
+         cursor="volbal", tip="Balance")
+
+
+def seek_slider(mode, place):
+    w, h = SEEK_THUMB
+    T.el(mode, type="slider", **place, value="position", thumb=look_pair("controls/position.svg", 0, 0, w, h), thumb_len=w,
+         live=False, show="seekable", cursor="posbar", menu="seek")
+
+
+# --- the shared title bar -------------------------------------------------------------------------
+# Every window's title bar: the navy rows with a grip groove on each side of the window's embossed name. The
+# corners hold the window's buttons on plain navy; the grooves run from the left corner to the name and from the
+# name to the right corner, rounded at both ends.
+BAR = 18
+BAR_LEFT, BAR_RIGHT = 23, 40  # the corners' widths: the grooves start 19 from the left end and stop 36 from the right
+NAME_GAP = 7  # between a groove's end and the name
+TITLE_SIZE = 13
+NAMES = {"main": "POPAMP", "eq": "EQUALIZER", "playlist": "PLAYLIST", "library": "MEDIA LIBRARY"}
+BAR_ROWS = (OUTLINE,) + TITLE_ROWS[1:]
+
+
+def bar_piece(name, w, draw=None, shape=None, outline=None):
+    """A piece of the title bar `w` wide: the navy rows, cut to `shape`, the window's outline along `outline`."""
+    s = Svg(w, BAR)
+    if shape:
+        s.add(f"<g {clip(s, shape)}>")
+    bands(s, 0, 0, w, BAR_ROWS)
+    if draw:
+        draw(s)
+    if shape:
+        s.add("</g>")
+    if outline:
+        s.add(f'<path d="{outline}" fill="none" stroke="{OUTLINE}"/>')
+    s.save(f"title/{name}.svg")
+
+
+def name_width(text, size=TITLE_SIZE):
+    return math.ceil(BOLD.text_path(text, size)[1]) + 2
+
+
+def title_art():
+    far = 20
+    bar_piece("left", BAR_LEFT, lambda s: grip(s, 19, BAR_LEFT + far, 6),
+              f"M0 {BAR} V4 A4 4 0 0 1 4 0 H{BAR_LEFT} V{BAR} Z", f"M0.5 {BAR} V4.5 A4 4 0 0 1 4.5 0.5 H{BAR_LEFT}")
+    w = BAR_RIGHT
+    bar_piece("right", w, lambda s: grip(s, -far, 4, 6),
+              f"M0 0 H{w - 4} A4 4 0 0 1 {w} 4 V{BAR} H0 Z", f"M0 0.5 H{w - 4.5} A4 4 0 0 1 {w - 0.5} 4.5 V{BAR}")
+    bar_piece("fill", 8, lambda s: grip(s, -far, 8 + far, 6))
+    bar_piece("plain", 8)
+    bar_piece("title-left", NAME_GAP + 4, lambda s: grip(s, -far, 4, 6))
+    bar_piece("title-right", NAME_GAP + 4, lambda s: grip(s, NAME_GAP, NAME_GAP + far, 6))
+    for key, text in NAMES.items():
+        w = name_width(text)
+        s = Svg(w, BAR)
+        title_text(s, text, w / 2 - 0.5, 13, TITLE_SIZE)
+        s.save(f"title/name-{key}.svg")
+    for name, glyph in (("menu", GLYPH_MENU), ("min", GLYPH_MIN), ("shade", GLYPH_SHADE), ("close", GLYPH_CLOSE),
+                        ("max", GLYPH_MAX)):
+        box_button(f"title/{name}.svg", glyph)
+
+
+def title_bar_toml():
+    piece = lambda name, w: {"normal": part(f"title/{name}.svg", 0, 0, w, BAR)}  # noqa: E731
+    T.table("[bars.title]", height=BAR, left=piece("left", BAR_LEFT), left_fill=piece("fill", 8),
+            title_left=piece("title-left", NAME_GAP + 4), title_back=piece("plain", 8),
+            title_right=piece("title-right", NAME_GAP + 4), right_fill=piece("fill", 8), right=piece("right", BAR_RIGHT))
+
+
+def window_head(comment, **kv):
+    T.lines.append(f"\n# --- {comment} ---")
+    T.table("[[window]]", **kv)
+
+
+def normal_view(size, name_key=None, **kv):
+    """`[window.normal]` with the shared title bar and the window's name on it."""
+    head = dict(size=size, **kv, title_bar="title")
+    if name_key:
+        head["title_letters"] = {"normal": f"title/name-{name_key}.svg"}
+    T.table("[window.normal]", **head)
+
+
+def small(name):
+    return look2(f"title/{name}.svg", 8, 8)
+
+
+# The buttons' distances from the bar's right end, and the menu's from its left end.
+CLOSE_AT, SECOND_AT, THIRD_AT, MENU_AT = 2, 12, 22, 7
+
+
+def bar_buttons(buttons, shaded=True):
+    """The window's buttons on its title bar, and a pixel higher on its 14 high shade bar if it has one:
+    (corner, distance, picture, what it does) each."""
+    views = (({"hide": "shaded"}, 5), ({"show": "shaded"}, 3)) if shaded else (({}, 5),)
+    for view, y in views:
+        for corner, at, name, kv in buttons:
+            T.table("[[window.bar_button]]", type="button", corner=corner, rect=[at, y, 8, 8], **small(name), **kv, **view)
+
+
+def close_button(cmd, cursor="close"):
+    return ("right", CLOSE_AT, "close", {"click": cmd, "cursor": cursor, "tip": "Close"})
+
+
+def shade_button(cmd, cursor=None):
+    kv = {"cursor": cursor} if cursor else {}
+    return ("right", SECOND_AT, "shade", {"click": cmd, **kv, "tip": "Toggle Windowshade Mode"})
+
+
+# --- the shade bars ---------------------------------------------------------------------------------
+# Every shaded window is a 14 high navy strip, rounded at both ends. A groove or a display can be set into it, each
+# from three pieces.
+SHADE_H = 14
+SHADE_ROWS = (OUTLINE,) + TITLE_ROWS[1:4] + TITLE_ROWS[-10:-1] + (OUTLINE,)
+FAR = 40  # how far a shape runs past a piece's edge where it goes on
+
+
+def shade_piece(name, w, draw=None, corner=None):
+    s = Svg(w, SHADE_H)
+    h = SHADE_H
+    shape = {"left": f"M{w} 0 H3 A3 3 0 0 0 0 3 V{h - 3} A3 3 0 0 0 3 {h} H{w} Z",
+             "right": f"M0 0 H{w - 3} A3 3 0 0 1 {w} 3 V{h - 3} A3 3 0 0 1 {w - 3} {h} H0 Z"}.get(corner)
+    if shape:
+        s.add(f"<g {clip(s, shape)}>")
+    bands(s, 0, 0, w, SHADE_ROWS)
+    if shape:
+        s.add("</g>")
+        edge = {"left": f"M{w} 0.5 H3.5 A3 3 0 0 0 0.5 3.5 V{h - 3.5} A3 3 0 0 0 3.5 {h - 0.5} H{w}",
+                "right": f"M0 0.5 H{w - 3.5} A3 3 0 0 1 {w - 0.5} 3.5 V{h - 3.5} A3 3 0 0 1 {w - 3.5} {h - 0.5} H0"}[corner]
+        s.add(f'<path d="{edge}" fill="none" stroke="{OUTLINE}"/>')
+    if draw:
+        draw(s)
+    s.save(f"shade/{name}.svg")
+
+
+def shade_lcd_piece(name, w, x0, x1, ox):
+    """A slice of a shade bar's display, from x0 to x1, its dots `ox` from the slice's left."""
+    shade_piece(name, w, lambda s: lcd(s, f"M{x0} 2.5 H{x1} V11.5 H{x0} Z", ox))
+
+
+def shade_art():
+    shade_piece("left", 4, corner="left")
+    shade_piece("fill", 8)
+    shade_piece("right", 4, corner="right")
+    shade_piece("grip-left", 6, lambda s: grip(s, 0, FAR, 5))
+    shade_piece("grip-mid", 8, lambda s: grip(s, -FAR, 8 + FAR, 5))
+    shade_piece("grip-right", 6, lambda s: grip(s, -FAR, 6, 5))
+    shade_lcd_piece("lcd-left", 7, 1, 7 + FAR, 1)
+    shade_lcd_piece("lcd-mid", 8, -FAR, 8 + FAR, 0)
+    shade_lcd_piece("lcd-right", 7, -FAR, 6, 0)
+    s = Svg(38, 8)
+    for i, icon in enumerate(("prev", "play", "pause", "stop", "next")):
+        s.add(ICONS[icon](4 + i * 7.5, 4, 5).replace(INK, "#d6dbe6"))
+    s.save("shade/transport.svg")
+    w = name_width("EQ", 10)
+    s = Svg(w, SHADE_H)
+    title_text(s, "EQ", w / 2 - 0.5, 11, 10)
+    s.save("shade/name-eq.svg")
+
+
+def shade_bar_toml(key, double, cursor):
+    piece = lambda name, w: {"normal": part(f"shade/{name}.svg", 0, 0, w, SHADE_H)}  # noqa: E731
+    fill = piece("fill", 8)
+    T.table(f"[shade_bars.{key}]", height=SHADE_H, left=piece("left", 4), left_buttons=fill, fill=fill, right_buttons=fill,
+            right=piece("right", 4))
+    T.el(f"[[shade_bars.{key}.element]]", type="drag", edges=[0, 0, "end", SHADE_H], double=double, cursor=cursor)
+
+
+def inset(edge, by):
+    """`edge` (a number or "end-n") moved `by` to the right."""
+    return edge + by if isinstance(edge, int) else f"end-{int(edge[4:]) - by}"
+
+
+def shade_row(key, name, left, right, cap):
+    """Three pieces of a shade bar from `left` to `right` (numbers or "end-n"): `name`-left and -right `cap` wide,
+    `name`-mid tiled between."""
+    head = f"[[shade_bars.{key}.element]]"
+    T.el(head, type="image", edges=[left, 0, inset(left, cap), SHADE_H], normal=f"shade/{name}-left.svg")
+    T.el(head, type="image", edges=[inset(left, cap), 0, inset(right, -cap), SHADE_H], normal=f"shade/{name}-mid.svg",
+         fill="tile")
+    T.el(head, type="image", edges=[inset(right, -cap), 0, right, SHADE_H], normal=f"shade/{name}-right.svg")
+
+
+def main_shade():
+    key, head = "main", "[[shade_bars.main.element]]"
+    shade_bar_toml(key, "toggle-windowshade", "wsnormal")
+    shade_row(key, "grip", 19, 66, 6)
+    shade_row(key, "lcd", 69, 201, 7)
+    T.el(head, type="text", rect=[73, 4, 124, 7], text="title")
+    T.el(head, type="image", rect=[202, 3, 38, 8], normal="shade/transport.svg")
+    for i, cmd in enumerate(("previous", "play", "pause", "stop", "next")):
+        T.el(head, type="button", rect=[203 + i * 7, 3, 7, 8], press=cmd)
+
+
+def eq_shade():
+    """The shaded equalizer: its name, the volume and the balance."""
+    key, head = "eq", "[[shade_bars.eq.element]]"
+    shade_bar_toml(key, "toggle-eq-shade", "eqtitle")
+    T.el(head, type="image", rect=[10, 0, name_width("EQ", 10), SHADE_H], normal="shade/name-eq.svg")
+    volume_slider(head, {"rect": [50, 3, VOLUME_W, VOLUME_H]})
+    balance_slider(head, 150, 3)
+
+
+def playlist_shade():
+    """The shaded playlist: the song and the time on a display as wide as the window."""
+    key, head = "playlist", "[[shade_bars.playlist.element]]"
+    shade_bar_toml(key, "toggle-pl-shade", "ptbar")
+    shade_row(key, "lcd", 7, "end-26", 7)
+    T.el(head, type="text", edges=[11, 4, "end-74", 11], text="title")
+    T.el(head, type="text", edges=["end-70", 4, "end-30", 11], text="playlist-clock", hide="stopped")
+
+
+# --- main window ------------------------------------------------------------------------------
+W, H = 275, 116
+# The display, its edge between the outline and the dots.
+MAIN_LCD = ("M5 28 A6 6 0 0 1 11 22 H264 A6 6 0 0 1 270 28 V49 A5 5 0 0 1 265 54 H115 "
+            "C109 54 106.5 56.5 105 60.5 L103.8 64 C102.8 67 101 68 98 68 H9 A4 4 0 0 1 5 64 Z")
+WINDOW = f"M0 4 A4 4 0 0 1 4 0 H{W - 4} A4 4 0 0 1 {W} 4 V{H - 4} A4 4 0 0 1 {W - 4} {H} H4 A4 4 0 0 1 0 {H - 4} Z"
+WINDOW_EDGE = (f"M0.5 4.5 A4 4 0 0 1 4.5 0.5 H{W - 4.5} A4 4 0 0 1 {W - 0.5} 4.5 V{H - 4.5} A4 4 0 0 1 "
+               f"{W - 4.5} {H - 0.5} H4.5 A4 4 0 0 1 0.5 {H - 4.5} Z")
+# Where the transport buttons' centres are.
+TRANSPORT_Y = 95
+TRANSPORT_X = (28, 50, 73, 96, 118, 142)
+
+
+def body_art(path, draw):
+    """A 275 x 116 window's body under the title bar; `draw` adds to it in window coordinates."""
+    svg = Svg(W, H - BAR)
+    svg.add(f'<g transform="translate(0,-{BAR})">')
+    svg.add(f"<g {clip(svg, WINDOW)}>")
+    draw(svg)
+    svg.add("</g>")
+    svg.add(f'<path d="{WINDOW_EDGE}" fill="none" stroke="{OUTLINE}"/>')
+    svg.add("</g>")
+    svg.save(path)
+
+
+def main_body(svg):
+    # Silver round the display, the seek bar and the transport.
+    bands(svg, 0, 18, W, ("#d4d7df", "#afb6c2", "#6d7685"))
+    svg.add(f'<rect x="0" y="21" width="{W}" height="59" fill="{svg.grad(("#e8e9ee", "#f1f1f4", "#d6d9e0", "#c0c5d0"))}"/>')
+    bands(svg, 0, 80, W, LOW_ROWS)
+    lcd(svg, MAIN_LCD)
+    # Seek groove.
+    svg.add(rrect(14, 73, 252, 7, 3, svg.grad(("#7a8290", "#aab0bc", "#000000", "#616976", "#8d93a2", "#cfd2db"))))
+    svg.add(f'<rect x="16" y="79" width="248" height="1" fill="#ffffff"/>')
+    # The lighter panel under the toggles, its top left corner sloping in.
+    pod = "M275 85 H170 Q162 85 160 92 L153 116 H275 Z"
+    svg.add(f"<g {clip(svg, pod)}>")
+    bands(svg, 150, 85, 125, ("#0f151e",) + POD_ROWS)
+    svg.add("</g>")
+    svg.add(f'<path d="M275 85.5 H170 Q162.5 85.5 160.5 92 L153.5 116" fill="none" stroke="#0f151e"/>')
+    svg.add('<path d="M276 86.5 H170 Q163.5 86.5 161.5 93 L154.5 116" fill="none" stroke="#ffffff" opacity="0.8"/>')
+    # The raised oval holding EQ and PL.
+    svg.add(rrect(221.5, 57.5, 42, 16, 8, svg.grad(("#ffffff", "#e0e2e7", "#9ea5b2")), "#727b8a"))
+    # Edges of the window body.
+    columns(svg, 1, 18, H - 19, ("#9ca3b0", "#bbc1cc", "#959daa"))
+    columns(svg, W - 4, 18, H - 19, ("#8b93a0", "#b9bfcb", "#dfe0e6"))
+    # Display furniture: level ticks, captions.
+    for y in (27, 35, 43, 51, 59):
+        svg.add(f'<rect x="13" y="{y}" width="3" height="1" fill="{LCD_TEXT}"/>')
+    svg.add(pf.svg_text(pf.TINY, "KBPS", 131, 44, LCD_TEXT))
+    svg.add(pf.svg_text(pf.TINY, "KHZ", 171, 44, LCD_TEXT))
+    # Resize-style grip at the lower right corner.
+    for k in range(4):
+        svg.add(f'<path d="M{259 + 3 * k} 113 L{271} {101 + 3 * k}" stroke="#4c5361" stroke-width="1.2"/>')
+
+
+def main_art():
+    body_art("main/body.svg", main_body)
+    for name, text in (("stereo", "STEREO"), ("mono", "MONO")):
+        w = pf.width(pf.TINY, text)
+        s = Svg(2 * w, 5)
+        for i, color in enumerate((LCD_DIM, LCD_TEXT)):
+            s.add(pf.svg_text(pf.TINY, text, i * w, 0, color))
+        s.save(f"main/{name}.svg")
+    status_art()
+
+
+def status_art():
+    """Playing, paused and stopped, 12 x 9 each: a lamp and the state."""
+    s = Svg(36, 9)
+    for i, glyph in enumerate((
+        "M8 3 h1 v5 h-1 z M9 4 h1 v3 h-1 z M10 5 h1 v1 h-1 z",
+        "M8 3 h1 v5 h-1 z M10 3 h1 v5 h-1 z",
+        "M8 4 h3 v3 h-3 z",
+    )):
+        s.add(f'<g transform="translate({i * 12},0)"><rect x="2" y="1" width="3" height="3" fill="{LCD_TEXT}"/>'
+              f'<path d="{glyph}" fill="{LCD_TEXT}"/></g>')
+    s.save("main/status.svg")
+
+
+def status_icons(mode, x, y):
+    for i, flag in enumerate(("playing", "paused", "stopped")):
+        T.el(mode, type="image", rect=[x, y, 12, 9], normal=part("main/status.svg", 12 * i, 0, 12, 9), show=flag)
 
 
 def main_toml():
-    T.lines.append("\n# --- main window ---")
-    T.table("[[window]]", key="main", placement="free", empty_press="move")
-    T.table("[window.normal]", size=[W, H], see_through=True)
+    window_head("main window", id="main", placement="free", empty_press="move")
+    normal_view([W, H], "main", see_through=True)
     n = "normal"
-    T.el(n, type="image", rect=[0, 0, W, H], normal="main/bg.svg")
-    T.el(n, type="drag", rect=[0, 0, W, 18], double="toggle-windowshade", cursor="titlebar")
-    T.el(n, type="button", rect=[7, 5, 8, 8], **look2("common/menu.svg", 8, 8), menu_press="main", cursor="mainmenu",
-         tip="Main Menu")
-    for x, name, cmd, tip in ((245, "min", "minimize", "Minimize"), (255, "shade", "toggle-windowshade",
-                               "Toggle Windowshade Mode"), (265, "close", "exit", "Close")):
-        T.el(n, type="button", rect=[x, 5, 8, 8], **look2(f"common/{name}.svg", 8, 8), click=cmd, tip=tip)
+    T.el(n, type="image", rect=[0, BAR, W, H - BAR], normal="main/body.svg")
+    T.el(n, type="drag", rect=[0, 0, W, BAR], double="toggle-windowshade", cursor="titlebar")
     # Display.
-    for i, flag in enumerate(("playing", "paused", "stopped")):
-        T.el(n, type="image", rect=[22, 26, 12, 9], normal=part("main/status.svg", 12 * i, 0, 12, 9), show=flag)
+    status_icons(n, 22, 26)
     T.el(n, type="clock", rect=[36, 26, 64, 13], hide="stopped")
     T.el(n, type="button", rect=[36, 26, 64, 13], press="toggle-time-mode", menu="time")
     T.el(n, type="vis", rect=[23, 43, 77, 16])
@@ -398,97 +734,30 @@ def main_toml():
         T.el(n, type="image", rect=[x, 45, w, 5], normal=part(f"main/{name}.svg", 0, 0, w, 5),
              on=part(f"main/{name}.svg", w, 0, w, 5), lit=name)
     # Volume, balance, EQ and PL.
-    T.el(n, type="slider", rect=[108, 61, VOLUME_W, VOLUME_H], value="volume",
-         track={"file": "main/volume.svg", "first": [0, 0, VOLUME_W, VOLUME_H], "step": [0, VOLUME_H],
-                "count": VOLUME_FRAMES},
-         thumb=look2("main/vol-thumb.svg", 13, 8), thumb_len=13, reset=200, wheel_step=8, cursor="volbal",
-         tip="Volume")
-    T.el(n, type="slider", rect=[176, 61, 39, 8], value="balance", thumb=look2("main/vol-thumb.svg", 13, 8),
-         thumb_len=13, reset=0, detent=16, cursor="volbal", tip="Balance")
-    for name, x, flag, cmd, tip in (("eq", 226, "eq-window", "toggle-eq-window", "Toggle Equalizer"),
-                                    ("pl", 245, "playlist-window", "toggle-playlist-window", "Toggle Playlist Editor")):
-        T.el(n, type="toggle", rect=[x, 60, 15, 11], **look4(f"main/{name}.svg", 15, 11), flag=flag, click=cmd, tip=tip)
-    # Seek bar.
-    T.el(n, type="slider", rect=[15, 72, 250, 9], value="position", thumb=look2("main/seek-thumb.svg", 28, 9),
-         thumb_len=28, live=False, show="seekable", cursor="posbar", menu="seek")
-    # Transport.
+    volume_slider(n, {"rect": [108, 61, VOLUME_W, VOLUME_H]})
+    balance_slider(n, 176, 61)
+    for name, x in (("eq", 226), ("pl", 245)):
+        toggle(n, name, lambda w, h, x=x: {"rect": [x, 60, w, h]})
+    seek_slider(n, {"rect": [15, 72, 250, SEEK_THUMB[1]]})
     d = TRANSPORT_D
-    for name, cx, _, act, menu, tip in TRANSPORT:
-        x, y = cx - d // 2, TRANSPORT_Y - d // 2
-        T.el(n, type="button", rect=[x, y, d, d], **look2(f"main/{name}.svg", d, d),
-             hit=part(f"main/{name}.svg", 2 * d, 0, d, d), **act, menu=menu, tip=tip)
-    for name, x, w, flag, cmd, tip in (("shuffle", 171, 33, "shuffle", "toggle-shuffle", "Toggle Shuffle"),
-                                       ("repeat", 209, 30, "repeat", "toggle-repeat", "Toggle Repeat")):
-        T.el(n, type="toggle", rect=[x, 85, w, 22], **look4(f"main/{name}.svg", w, 22), flag=flag, click=cmd,
-             menu=name, tip=tip)
-
-
-SHADE_H = 14
-
-
-# The shaded equalizer's volume and balance sliders: x and width of each, and where they stand in the strip
-EQ_SHADE_SLIDERS = ((38, 112), (158, 70))
-EQ_SHADE_SLIDER_Y = 3
-
-
-def slider_groove(svg, x, y, w):
-    """A slider's thin groove across `w`, as the volume's, for an 8 high thumb at `y`."""
-    svg.add(rrect(x, y + 2, w, 4, 2, "#3c424e"))
-    svg.add(rrect(x + 1, y + 4, w - 2, 2, 1, "#aab1be"))
-
-
-def shade_strip(name, lcd_span=None, caption=None, transport=False, sliders=()):
-    """A window's shade mode: a navy strip with grips, and a small display
-    from lcd_span[0] to lcd_span[1], or a caption: centred between grips,
-    or at the left end before the grooves of `sliders`, without grips."""
-    s = Svg(W, SHADE_H)
-    d = f"M0 3 A3 3 0 0 1 3 0 H{W - 3} A3 3 0 0 1 {W} 3 V{SHADE_H - 3} A3 3 0 0 1 {W - 3} {SHADE_H} H3 A3 3 0 0 1 0 {SHADE_H - 3} Z"
-    s.add(f"<g {clip(s, d)}>")
-    bands(s, 0, 0, W, TITLE_ROWS[:4] + TITLE_ROWS[-10:])
-    if sliders:
-        title_text(s, caption, 20, 11, 10)
-        for x, w in sliders:
-            slider_groove(s, x, EQ_SHADE_SLIDER_Y, w)
-    elif lcd_span:
-        x0, x1 = lcd_span
-        if x0 > 40:
-            grip(s, 19, x0 - 4, 5)
-        lcd(s, f"M{x0} 2.5 H{x1} V11.5 H{x0} Z")
-    else:
-        titled_grips(s, caption, 130, 6, 237, 10, base=11)
-    if transport:
-        for i, icon in enumerate(("prev", "play", "pause", "stop", "next")):
-            s.add(ICONS[icon](206 + i * 7.5, 7, 5).replace(INK, "#d6dbe6"))
-    s.add("</g>")
-    s.add(f'<path d="{d}" fill="none" stroke="{OUTLINE}"/>')
-    s.save(name)
-
-
-def main_shade():
-    shade_strip("main/shade-strip.svg", (70, 200), transport=True)
-    T.table("[window.shade]", size=[W, SHADE_H], see_through=True)
-    m = "shade"
-    T.el(m, type="image", rect=[0, 0, W, SHADE_H], normal="main/shade-strip.svg")
-    T.el(m, type="drag", rect=[0, 0, W, SHADE_H], double="toggle-windowshade", cursor="wsnormal")
-    T.el(m, type="text", rect=[73, 4, 124, 7], text="title")
-    for i, cmd in enumerate(("previous", "play", "pause", "stop", "next")):
-        T.el(m, type="button", rect=[203 + i * 7, 3, 7, 8], press=cmd)
-    T.el(m, type="button", rect=[7, 3, 8, 8], **look2("common/menu.svg", 8, 8), menu_press="main", tip="Main Menu")
-    for x, name, cmd in ((245, "min", "minimize"), (255, "shade", "toggle-windowshade"), (265, "close", "exit")):
-        T.el(m, type="button", rect=[x, 3, 8, 8], **look2(f"common/{name}.svg", 8, 8), click=cmd)
+    transport_buttons(n, lambda i, _: {"rect": [TRANSPORT_X[i] - d // 2, TRANSPORT_Y - d // 2, d, d]})
+    for name, x in (("shuffle", 171), ("repeat", 209)):
+        toggle(n, name, lambda w, h, x=x: {"rect": [x, 85, w, h]})
+    T.table("[window.shade]", size=[W, SHADE_H], cursor="wsnormal", shade_bar="main")
+    bar_buttons((("left", MENU_AT, "menu", {"menu_press": "main", "cursor": "mainmenu", "tip": "Main Menu"}),
+                 ("right", THIRD_AT, "min", {"click": "minimize", "cursor": "min", "tip": "Minimize"}),
+                 shade_button("toggle-windowshade", "winbut"), close_button("exit")))
 
 
 # --- the main window as a bar ---------------------------------------------------------------------
-# The bar holds the main window's own buttons, toggles and volume as they
-# are; its only pictures are its body and its displays: a fixed one with
-# the play state, the time and the analyzer, then one that stretches with
-# the song title over the seek groove.
+# The bar holds the controls as the main window has them; its only pictures are its body and its displays: a fixed
+# one with the play state, the time and the analyzer, then one that stretches with the song title over the seek
+# groove.
 BAR_H, BAR_MIN = 26, 640
 BAR_LCD_Y, BAR_LCD_H = 2, 22
 # The fixed display: where it starts and how wide it is
 BAR_DISPLAY_X, BAR_DISPLAY_W = 158, 172
-# The stretching display's fixed distances from the bar's ends, and its
-# ends' width
+# The stretching display's fixed distances from the bar's ends, and its ends' width
 BAR_SPAN, BAR_CAP = (334, 196), 12
 # Rows of the stretching display: the title's display, then the seek groove
 SPAN_LCD_H, SPAN_GROOVE_Y = 13, 14
@@ -527,10 +796,9 @@ def span_piece(name, w, x0, x1):
 def bar_art():
     bar_body()
     bar_display()
-    far = 40
-    span_piece("left", BAR_CAP, 1, BAR_CAP + far)
-    span_piece("tile", 8, -far, 8 + far)
-    span_piece("right", BAR_CAP, -far, BAR_CAP - 1)
+    span_piece("left", BAR_CAP, 1, BAR_CAP + FAR)
+    span_piece("tile", 8, -FAR, 8 + FAR)
+    span_piece("right", BAR_CAP, -FAR, BAR_CAP - 1)
 
 
 def end(x):
@@ -543,17 +811,13 @@ def bar_toml():
     b = "bar"
     left, right = BAR_SPAN
     T.el(b, type="image", edges=[0, 0, "end", BAR_H], normal="bar/body.svg", fill="tile")
-    T.el(b, type="button", rect=[5, 9, 8, 8], **look2("common/menu.svg", 8, 8), menu_press="main", cursor="mainmenu",
-         tip="Main Menu")
+    T.el(b, type="button", rect=[5, 9, 8, 8], **small("menu"), menu_press="main", cursor="mainmenu", tip="Main Menu")
     d = TRANSPORT_D
-    for name, cx, _, act, menu, tip in TRANSPORT:
-        # a pixel left of where the main window has them
-        T.el(b, type="button", rect=[cx - d // 2 - 1, 2, d, d], **look2(f"main/{name}.svg", d, d),
-             hit=part(f"main/{name}.svg", 2 * d, 0, d, d), **act, menu=menu, tip=tip)
+    # a pixel left of where the main window has them
+    transport_buttons(b, lambda i, _: {"rect": [TRANSPORT_X[i] - d // 2 - 1, (BAR_H - d) // 2, d, d]})
     x, y = BAR_DISPLAY_X, BAR_LCD_Y
     T.el(b, type="image", rect=[x, y, BAR_DISPLAY_W, BAR_LCD_H], normal="bar/display.svg")
-    for flag, sx in (("playing", 0), ("paused", 12), ("stopped", 24)):
-        T.el(b, type="image", rect=[x + 6, y + 6, 12, 9], normal=part("main/status.svg", sx, 0, 12, 9), show=flag)
+    status_icons(b, x + 6, y + 6)
     T.el(b, type="clock", rect=[x + 20, y + 5, 64, 13], hide="stopped")
     T.el(b, type="button", rect=[x + 20, y + 5, 64, 13], press="toggle-time-mode", menu="time")
     T.el(b, type="vis", rect=[x + 90, y + 3, 77, 16])
@@ -564,21 +828,12 @@ def bar_toml():
     T.el(b, type="image", edges=[end(right + BAR_CAP), y, end(right), y + BAR_LCD_H], normal="bar/span-right.svg")
     T.el(b, type="marquee", edges=[left + 5, y + 3, end(right + 5), y + 10], double="file-info", cursor="songname",
          tip="Song Title (right-click for options)", menu="song-title")
-    T.el(b, type="slider", edges=[left + 2, y + SPAN_GROOVE_Y - 1, end(right + 2), y + SPAN_GROOVE_Y + 8],
-         value="position", thumb=look2("main/seek-thumb.svg", 28, 9), thumb_len=28, live=False, show="seekable",
-         cursor="posbar", menu="seek")
-    T.el(b, type="slider", edges=[end(190), 9, end(124), 17], value="volume",
-         track={"file": "main/volume.svg", "first": [0, 0, VOLUME_W, VOLUME_H], "step": [0, VOLUME_H],
-                "count": VOLUME_FRAMES},
-         thumb=look2("main/vol-thumb.svg", 13, 8), thumb_len=13, reset=200, wheel_step=8, cursor="volbal", tip="Volume")
-    toggles = ((119, 8, 15, 11, "eq", "eq-window", "toggle-eq-window", {"tip": "Toggle Equalizer"}),
-               (102, 8, 15, 11, "pl", "playlist-window", "toggle-playlist-window", {"tip": "Toggle Playlist Editor"}),
-               (82, 2, 33, 22, "shuffle", "shuffle", "toggle-shuffle", {"menu": "shuffle", "tip": "Toggle Shuffle"}),
-               (46, 2, 30, 22, "repeat", "repeat", "toggle-repeat", {"menu": "repeat", "tip": "Toggle Repeat"}))
-    for x, y, w, h, name, flag, cmd, more in toggles:
-        T.el(b, type="toggle", edges=[end(x), y, end(x - w), y + h], **look4(f"main/{name}.svg", w, h), flag=flag,
-             click=cmd, **more)
-    T.el(b, type="button", edges=[end(12), 9, end(4), 17], **look2("common/close.svg", 8, 8), click="exit", tip="Close")
+    seek_slider(b, {"edges": [left + 2, y + SPAN_GROOVE_Y - 1, end(right + 2), y + SPAN_GROOVE_Y - 1 + SEEK_THUMB[1]]})
+    volume_slider(b, {"edges": [end(190), (BAR_H - VOLUME_H) // 2, end(190 - VOLUME_W), (BAR_H + VOLUME_H) // 2]})
+    # each toggle's right end from the bar's end
+    for name, at in (("eq", 104), ("pl", 87), ("shuffle", 49), ("repeat", 16)):
+        toggle(b, name, lambda w, h, at=at: {"edges": [end(at + w), (BAR_H - h) // 2, end(at), (BAR_H + h) // 2]})
+    T.el(b, type="button", edges=[end(12), 9, end(4), 17], **small("close"), click="exit", tip="Close")
 
 
 # --- equalizer ---------------------------------------------------------------------------------
@@ -587,21 +842,18 @@ PREAMP_X = 26
 BAND_X = [84 + 18 * i for i in range(10)]
 # The sliders' thumbs run between these centres: +12 dB, 0 dB, -12 dB.
 EQ_TOP, EQ_MID, EQ_LOW = 42, 68, 95
-EQ_PANEL = ("M21.5 17.5 L28.5 5.5 H87.5 L94.5 17.5 H258.5 A4 4 0 0 1 262.5 21.5 V108.5 A3 3 0 0 1 259.5 111.5 "
-            "H12.5 A4 4 0 0 1 8.5 107.5 V24 A6.5 6.5 0 0 1 15 17.5 Z")
+# The panel the sliders stand in, its top under the title bar.
+EQ_PANEL = "M8.5 18 H262.5 V108.5 A3 3 0 0 1 259.5 111.5 H12.5 A4 4 0 0 1 8.5 107.5 Z"
+EQ_PANEL_EDGE = "M8.5 18 V107.5 A4 4 0 0 0 12.5 111.5 H259.5 A3 3 0 0 0 262.5 108.5 V18"
 GRAPH = (82, 18)
 
 
-def eq_art():
-    svg = Svg(W, H)
-    svg.add(f"<g {clip(svg, WINDOW)}>")
+def eq_body(svg):
     svg.add(f'<rect width="{W}" height="{H}" fill="{svg.grad(("#e4e4ea", "#c2c7d2", "#bbc1cc", "#c8ccd6"))}"/>')
     columns(svg, 1, 0, H, ("#aab1bd", "#f0f0f3", "#d9dbe2"))
     columns(svg, W - 4, 0, H, ("#ced1da", "#f0f0f3", "#b2b8c4"))
-    bands(svg, 0, 1, W, ("#989eac", "#f6f6f8"))
-    svg.add(f'<path d="{EQ_PANEL}" fill="{svg.grad(("#f6f6f8", "#eeeef1", "#c8ccd6", "#bdc3ce"))}" stroke="{OUTLINE}"/>')
-    # Tab caption.
-    svg.add(pf.svg_text(pf.DISPLAY, "EQUALIZER", 58, 9, "#1e232d", gap=2, anchor="middle"))
+    svg.add(f'<path d="{EQ_PANEL}" fill="{svg.grad(("#f6f6f8", "#eeeef1", "#c8ccd6", "#bdc3ce"))}"/>')
+    svg.add(f'<path d="{EQ_PANEL_EDGE}" fill="none" stroke="{OUTLINE}"/>')
     # Shading below 0 dB, the scale and the sliders' grooves.
     svg.add(f'<rect x="10" y="{EQ_MID}" width="252" height="{101 - EQ_MID}" fill="#8a929f" opacity="0.12"/>')
     db_scale(svg)
@@ -617,21 +869,11 @@ def eq_art():
     for cx, text in zip(BAND_X, BANDS):
         svg.add(rrect(cx - 7, 103, 16, 8, 0, bar))
         svg.add(pf.svg_text(pf.DISPLAY, text, cx + 1, 104, "#ffffff", anchor="middle"))
-    svg.add("</g>")
-    svg.add(f'<path d="M0.5 4.5 A4 4 0 0 1 4.5 0.5 H{W - 4.5} A4 4 0 0 1 {W - 0.5} 4.5 V{H - 4.5} A4 4 0 0 1 '
-            f'{W - 4.5} {H - 0.5} H4.5 A4 4 0 0 1 0.5 {H - 4.5} Z" fill="none" stroke="{OUTLINE}"/>')
-    svg.save("eq/bg.svg")
 
-    navy = ("#5b74a6", "#3d5588", "#284173")
-    bright = ("#7d9ad4", "#4f6fb6", "#2f4f96")
-    pill("eq/on.svg", 25, 13, "ON", navy, ("#c5cede", "#ffffff"), bright)
-    pill("eq/auto.svg", 34, 13, "AUTO", navy, ("#c5cede", "#ffffff"), bright)
-    pill("eq/presets.svg", 44, 13, "PRESETS", ("#ffffff", "#f2f2f5", "#d3d6de"), (INK, INK), states=2)
-    knob("eq/thumb.svg")
-    for name, glyph in (("close", GLYPH_CLOSE), ("shade", GLYPH_MIN)):
-        box_button(f"eq/{name}.svg", glyph.replace(INK, "#7f8794"), faces=("#ffffff00", "#ffffff00"), border="none")
-    shade_strip("eq/shade-strip.svg", caption="EQ", sliders=EQ_SHADE_SLIDERS)
-    graph_sheet()
+
+def eq_art():
+    body_art("eq/body.svg", eq_body)
+    graph_art()
 
 
 def db_scale(svg):
@@ -661,70 +903,45 @@ def dotted(svg, x):
     svg.add(f'<rect x="{x - 1}" y="{EQ_MID}" width="3" height="1" fill="#2c313c"/>')
 
 
-def knob(name, w=11, h=10):
-    s = Svg(2 * w, h)
-    for i, face in enumerate((FACE, FACE_DOWN)):
-        s.add(f'<g transform="translate({i * w},0)">')
-        s.add(f'<ellipse cx="{w / 2}" cy="{h / 2}" rx="{w / 2 - 0.75}" ry="{h / 2 - 0.75}" fill="{s.grad(face)}" '
-              f'stroke="{OUTLINE}" stroke-width="1.5"/>')
-        s.add(f'<ellipse cx="{w / 2 - 1}" cy="{h / 2 - 1.5}" rx="2.5" ry="1.8" fill="#ffffff" opacity="0.8"/>')
-        s.add("</g>")
-    s.save(name)
+GRAPH_W, GRAPH_H = 113, 19
 
 
-def graph_sheet():
-    """The equalizer sheet, only for its curve: background, colours and
-    preamp line where the classic sheet keeps them."""
-    s = Svg(275, 315)
-    s.add('<rect x="0" y="294" width="113" height="19" fill="#eceef3"/>')
-    for x in range(1, 113, 12):
-        s.add(f'<rect x="{x}" y="294" width="1" height="19" fill="#d5d8e0"/>')
-    for y in range(296, 313, 3):
-        s.add(f'<rect x="0" y="{y}" width="113" height="1" fill="#dfe2e8"/>')
-    s.add('<rect x="115" y="294" width="1" height="19" fill="#8296c0"/>')
-    s.add('<rect x="0" y="314" width="113" height="1" fill="#9cb4d0"/>')
-    s.save("eq/eqmain.svg")
+def graph_art():
+    """The equalizer curve's ground, its colour from top to bottom and the preamp's line."""
+    w, h = GRAPH_W, GRAPH_H
+    s = Svg(w + 3, h + 3)
+    s.add(f'<rect x="0" y="0" width="{w}" height="{h}" fill="#eceef3"/>')
+    for x in range(1, w, 12):
+        s.add(f'<rect x="{x}" y="0" width="1" height="{h}" fill="#d5d8e0"/>')
+    for y in range(2, h, 3):
+        s.add(f'<rect x="0" y="{y}" width="{w}" height="1" fill="#dfe2e8"/>')
+    s.add(f'<rect x="{w + 2}" y="0" width="1" height="{h}" fill="#8296c0"/>')
+    s.add(f'<rect x="0" y="{h + 2}" width="{w}" height="1" fill="#9cb4d0"/>')
+    s.save("eq/graph.svg")
 
 
 def eq_toml():
-    T.lines.append("\n# --- equalizer ---")
-    T.table("[[window]]", key="eq", placement="docked", empty_press="move")
-    T.table("[window.normal]", size=[W, H], see_through=True, cursor="eqnormal")
+    window_head("equalizer", id="equalizer", placement="docked", empty_press="move")
+    normal_view([W, H], "eq", see_through=True, cursor="eqnormal")
     n = "normal"
-    T.el(n, type="image", rect=[0, 0, W, H], normal="eq/bg.svg")
-    T.el(n, type="drag", rect=[0, 0, W, 18], cursor="eqtitle")
-    T.el(n, type="button", rect=[254, 3, 8, 8], **look2("eq/shade.svg", 8, 8), click="toggle-eq-shade",
-         tip="Toggle Windowshade Mode")
-    T.el(n, type="button", rect=[264, 3, 8, 8], **look2("eq/close.svg", 8, 8), click="toggle-eq-window", cursor="eqclose",
-         tip="Close")
-    T.el(n, type="toggle", rect=[16, 21, 25, 13], **look4("eq/on.svg", 25, 13), flag="eq-on", click="toggle-eq",
+    T.el(n, type="image", rect=[0, BAR, W, H - BAR], normal="eq/body.svg")
+    T.el(n, type="drag", rect=[0, 0, W, BAR], double="toggle-eq-shade", cursor="eqtitle")
+    T.el(n, type="toggle", rect=[16, 21, 25, EQ_BUTTON_H], **eq_button_look(0), flag="eq-on", click="toggle-eq",
          tip="Toggle Equalizer")
-    T.el(n, type="toggle", rect=[41, 21, 34, 13], **look4("eq/auto.svg", 34, 13), flag="eq-autoload",
+    T.el(n, type="toggle", rect=[41, 21, 34, EQ_BUTTON_H], **eq_button_look(1), flag="eq-autoload",
          click="toggle-eq-autoload", tip="Toggle Auto-Load Presets")
-    T.el(n, type="eq-graph", rect=[*GRAPH, 113, 19])
-    T.el(n, type="button", rect=[219, 21, 44, 13], **look2("eq/presets.svg", 44, 13), menu_press="eq-presets",
+    w, h = GRAPH_W, GRAPH_H
+    T.el(n, type="eq-graph", rect=[*GRAPH, w, h], ground=part("eq/graph.svg", 0, 0, w, h),
+         line=part("eq/graph.svg", w + 2, 0, 1, h), preamp=part("eq/graph.svg", 0, h + 2, w, 1))
+    T.el(n, type="button", rect=[219, 21, 44, EQ_BUTTON_H], **eq_button_look(2), menu_press="eq-presets",
          menu="eq-presets")
+    kw, kh = EQ_KNOB
     for value, cx in [("preamp", PREAMP_X)] + [(f"eq-band-{i + 1}", x) for i, x in enumerate(BAND_X)]:
-        T.el(n, type="slider", rect=[cx - 5, EQ_TOP - 5, 11, EQ_LOW - EQ_TOP + 10], value=value, vertical=True,
-             thumb=look2("eq/thumb.svg", 11, 10), thumb_len=10, reset=31, wheel_step=-2, cursor="eqslid",
-             menu="eq-presets")
-    T.table("[window.shade]", size=[W, SHADE_H], see_through=True)
-    m = "shade"
-    T.el(m, type="image", rect=[0, 0, W, SHADE_H], normal="eq/shade-strip.svg")
-    T.el(m, type="drag", rect=[0, 0, W, SHADE_H], double="toggle-eq-shade", cursor="eqtitle")
-    (vx, vw), (bx, bw) = EQ_SHADE_SLIDERS
-    T.el(m, type="slider", rect=[vx, EQ_SHADE_SLIDER_Y, vw, 8], value="volume", thumb=look2("main/vol-thumb.svg", 13, 8),
-         thumb_len=13, reset=200, wheel_step=8, cursor="volbal", tip="Volume")
-    T.el(m, type="slider", rect=[bx, EQ_SHADE_SLIDER_Y, bw, 8], value="balance", thumb=look2("main/vol-thumb.svg", 13, 8),
-         thumb_len=13, reset=0, detent=16, cursor="volbal", tip="Balance")
-    shade_buttons(m, "toggle-eq-shade", "toggle-eq-window")
-
-
-def shade_buttons(mode, shade_cmd, close_cmd):
-    """The shade and close buttons at a shade strip's right end."""
-    T.el(mode, type="button", rect=[255, 3, 8, 8], **look2("common/shade.svg", 8, 8), click=shade_cmd,
-         tip="Toggle Windowshade Mode")
-    T.el(mode, type="button", rect=[265, 3, 8, 8], **look2("common/close.svg", 8, 8), click=close_cmd, tip="Close")
+        T.el(n, type="slider", rect=[cx - 5, EQ_TOP - 5, kw, EQ_LOW - EQ_TOP + 10], value=value, vertical=True,
+             thumb=look_pair("controls/eq-slider.svg", 0, 0, kw, kh), thumb_len=kh, reset=31, wheel_step=-2,
+             cursor="eqslid", menu="eq-presets")
+    T.table("[window.shade]", size=[W, SHADE_H], cursor="eqnormal", shade_bar="eq")
+    bar_buttons((shade_button("toggle-eq-shade"), close_button("toggle-eq-window", "eqclose")))
 
 
 # --- playlist -------------------------------------------------------------------------------------
@@ -750,26 +967,6 @@ PL_MENUS = (
 LIST_MENU = [("lnew", "NEW", {"click": "clear-playlist"}), ("lsave", "SAVE", {"click": "playlist-save"}),
              ("lload", "LOAD", {"click": "playlist-open"})]
 OVAL_W, OVAL_H, FOLDER_W = 23, 18, 21
-
-
-def top_piece(name, w, text=None, grips=True, corner=None, folder="pl"):
-    s = Svg(w, TOP_H)
-    shape = {"tl": f"M0 {TOP_H} V4 A4 4 0 0 1 4 0 H{w} V{TOP_H} Z",
-             "tr": f"M0 0 H{w - 4} A4 4 0 0 1 {w} 4 V{TOP_H} H0 Z"}.get(corner, f"M0 0 H{w} V{TOP_H} H0 Z")
-    s.add(f"<g {clip(s, shape)}>")
-    bands(s, 0, 0, w, TITLE_ROWS[:17] + ("#050911", "#ffffff"))
-    if corner == "tl":
-        s.add('<rect x="0" y="0" width="1" height="19" fill="#000000"/>')
-        grip(s, 5, w + 3, 6)
-    elif corner == "tr":
-        s.add(f'<rect x="{w - 1}" y="0" width="1" height="19" fill="#000000"/>')
-        grip(s, -3, w - 22, 6)
-    elif text:
-        titled_grips(s, text, w / 2, -3, w + 3, 13)
-    elif grips:
-        grip(s, -3, w + 3, 6)
-    s.add("</g>")
-    s.save(f"{folder}/{name}.svg")
 
 
 def side(name, cols):
@@ -881,33 +1078,22 @@ def scroll_thumb():
 
 
 def playlist_art():
-    top_piece("top-left", 25, corner="tl")
-    top_piece("top-tile", 25)
-    top_piece("title", 100, text="PLAYLIST")
-    top_piece("top-right", 25, corner="tr")
     side("left", LEFT_COLS)
     side("right", RIGHT_COLS)
+    s = Svg(8, 1)
+    s.add('<rect width="8" height="1" fill="#ffffff"/>')
+    s.save("pl/top-edge.svg")
     bottom("bottom-left", 125, corner="bl")
     menu_buttons()
     shade_arrows()
     bottom("bottom-tile", 25)
     bottom("bottom-right", 150, bottom_right, "br")
     scroll_thumb()
-    shade_strip("pl/shade-strip.svg", (8, 248))
     for _, _, _, items in PL_MENUS:
         for key, text, _ in items:
             item_art(key, text, OVAL_W)
     for key, text, _ in LIST_MENU:
         item_art(key, text, FOLDER_W)
-
-
-def title_buttons(shade_cmd, close_cmd):
-    """The main window's shade and close buttons, at the same place in a docked window's title bar."""
-    if shade_cmd:
-        T.el("normal", type="button", edges=["end-20", 5, "end-12", 13], **look2("common/shade.svg", 8, 8),
-             click=shade_cmd, tip="Toggle Windowshade Mode")
-    T.el("normal", type="button", edges=["end-10", 5, "end-2", 13], **look2("common/close.svg", 8, 8),
-         click=close_cmd, cursor="pclose", tip="Close")
 
 
 def popup(left, right, top, bottom_, w, items):
@@ -920,25 +1106,25 @@ def popup(left, right, top, bottom_, w, items):
             T.lines.append(f"{k} = {skinsvg.val(v)}")
 
 
+def top_frame(n):
+    """Under the title bar: the white line over the list and the sides, the playlist's and the library's."""
+    T.el(n, type="image", edges=[LEFT_W, BAR, f"end-{RIGHT_W}", TOP_H], normal="pl/top-edge.svg", fill="tile")
+
+
 def playlist_toml():
-    T.lines.append("\n# --- playlist ---")
-    T.table("[[window]]", key="playlist", placement="docked", empty_press="nothing", wheel_scrolls_list=True)
-    T.table("[window.normal]", size=[W, H], resize_step=[25, 29], see_through=True, cursor="pnormal")
+    window_head("playlist", id="playlist", placement="docked", empty_press="nothing", wheel_scrolls_list=True)
+    normal_view([W, H], "playlist", resize_step=[25, 29], see_through=True, cursor="pnormal")
     n = "normal"
-    T.el(n, type="image", edges=[0, 0, 25, TOP_H], normal="pl/top-left.svg")
-    T.el(n, type="image", edges=[25, 0, "end-25", TOP_H], normal="pl/top-tile.svg", fill="tile")
-    T.el(n, type="image", edges=["center-50", 0, "center+50", TOP_H], normal="pl/title.svg")
-    T.el(n, type="image", edges=["end-25", 0, "end", TOP_H], normal="pl/top-right.svg")
-    T.el(n, type="image", edges=[0, TOP_H, LEFT_W, f"end-{BOTTOM_H}"], normal="pl/left.svg", fill="tile")
-    T.el(n, type="image", edges=[f"end-{RIGHT_W}", TOP_H, "end", f"end-{BOTTOM_H}"], normal="pl/right.svg", fill="tile")
+    top_frame(n)
+    T.el(n, type="image", edges=[0, BAR, LEFT_W, f"end-{BOTTOM_H}"], normal="pl/left.svg", fill="tile")
+    T.el(n, type="image", edges=[f"end-{RIGHT_W}", BAR, "end", f"end-{BOTTOM_H}"], normal="pl/right.svg", fill="tile")
     T.el(n, type="image", edges=[125, f"end-{BOTTOM_H}", "end-150", "end"], normal="pl/bottom-tile.svg", fill="tile")
     T.el(n, type="image", edges=[0, f"end-{BOTTOM_H}", 125, "end"], normal="pl/bottom-left.svg")
     T.el(n, type="image", edges=["end-150", f"end-{BOTTOM_H}", "end", "end"], normal="pl/bottom-right.svg")
     T.el(n, type="image", edges=[0, f"end-{BOTTOM_H}", 125, "end"], normal="pl/menus.svg")
     T.el(n, type="image", edges=[f"end-{150 - ARROWS_X}", f"end-{BOTTOM_H - ARROWS_Y}", f"end-{140 - ARROWS_X}",
                                  f"end-{BOTTOM_H - ARROWS_Y - 13}"], normal="pl/shade-arrows.svg")  # fmt: skip
-    T.el(n, type="drag", edges=[0, 0, "end", 18], double="toggle-pl-shade", cursor="ptbar")
-    title_buttons("toggle-pl-shade", "toggle-playlist-window")
+    T.el(n, type="drag", edges=[0, 0, "end", BAR], double="toggle-pl-shade", cursor="ptbar")
     T.el(n, type="list", edges=[LEFT_W, TOP_H, f"end-{RIGHT_W}", f"end-{BOTTOM_H}"], menu="playlist-row")
     T.el(n, type="list-scroll", edges=["end-15", TOP_H, "end-9", f"end-{BOTTOM_H}"],
          thumb=look2("pl/scroll-thumb.svg", 6, 18), cursor="pvscroll")
@@ -952,18 +1138,12 @@ def playlist_toml():
     for _, left, _, items in PL_MENUS:
         popup(left, left + OVAL_W, f"end-{H - 86}", f"end-{H - 86 - OVAL_H}", OVAL_W, items)
     popup("end-44", f"end-{44 - FOLDER_W}", "end-29", "end-11", FOLDER_W, LIST_MENU)
-    T.table("[window.shade]", size=[W, SHADE_H], see_through=True)
-    m = "shade"
-    T.el(m, type="image", rect=[0, 0, W, SHADE_H], normal="pl/shade-strip.svg")
-    T.el(m, type="drag", rect=[0, 0, W, SHADE_H], double="toggle-pl-shade", cursor="ptbar")
-    T.el(m, type="text", rect=[11, 4, 190, 7], text="title")
-    T.el(m, type="text", rect=[205, 4, 40, 7], text="playlist-clock", hide="stopped")
-    shade_buttons(m, "toggle-pl-shade", "toggle-playlist-window")
+    T.table("[window.shade]", size=[W, SHADE_H], resize_step=[25, 0], cursor="pnormal", shade_bar="playlist")
+    bar_buttons((shade_button("toggle-pl-shade", "pwinbut"), close_button("toggle-playlist-window", "pclose")))
 
 
-# --- media library --------------------------------------------------------------------------------
 # --- media library ---------------------------------------------------------------------------------
-# The playlist's frame with its own title. Under the title a display with the song and the visualizer; over the
+# The playlist's frame under the title bar. Under the title bar a display with the song and the visualizer; over the
 # bottom a band with the main window's position groove; in the bottom the status, the main window's transport in
 # the middle, the volume and the folder button for the library's menu.
 
@@ -982,18 +1162,23 @@ ML_RATE_ROW = ML_STRIP_TOP + 35
 ML_VIS_X = ML_LEFT - 8  # the visualizer from here to the display's right, a line before it
 PANEL = ("#e8e9ee", "#f1f1f4", "#d6d9e0", "#c0c5d0")  # the main window's silver
 GROOVE = ("#7a8290", "#aab0bc", "#000000", "#616976", "#8d93a2", "#cfd2db")
-FAR = 40  # how far a shape runs past a piece's edge where it goes on
 
 
-def ml_piece(name, w, h, draw, left=False, right=False):
-    """A piece of the strip or the band: the main window's silver, the window's edge at either end."""
-    s = Svg(w, h)
+def ml_piece(name, w, h, draw, left=False, right=False, top_line=False):
+    """A piece of the strip or the band: the main window's silver, the window's edge at either end; with
+    `top_line` a pixel higher, the white line under the title bar over it."""
+    s = Svg(w, h + top_line)
+    if top_line:
+        s.add(f'<rect x="0" y="0" width="{w}" height="1" fill="#ffffff"/>')
+        s.add('<g transform="translate(0,1)">')
     s.add(f'<rect x="0" y="0" width="{w}" height="{h}" fill="{s.grad(PANEL)}"/>')
     draw(s)
+    if top_line:
+        s.add("</g>")
     if left:
-        columns(s, 0, 0, h, LEFT_COLS[:5])
+        columns(s, 0, 0, h + top_line, LEFT_COLS[:5])
     if right:
-        columns(s, w - 5, 0, h, RIGHT_COLS[-5:])
+        columns(s, w - 5, 0, h + top_line, RIGHT_COLS[-5:])
     s.save(f"ml/{name}.svg")
 
 
@@ -1032,12 +1217,11 @@ def ml_bottom_right(s):
 
 
 def library_art():
-    """The library's own pictures: its title, the display, the band and the bottom's ends."""
-    top_piece("title", 150, text="MEDIA LIBRARY", folder="ml")
+    """The library's own pictures: the display, the band and the bottom's ends."""
     h, end_ = ML_STRIP_H, ML_RIGHT - ML_LCD_END
-    ml_piece("strip-left", ML_LEFT, h, ml_strip_left, left=True)
-    ml_piece("strip-mid", ML_TILE, h, lambda s: ml_lcd(s, -FAR, ML_TILE + FAR))
-    ml_piece("strip-right", ML_RIGHT, h, lambda s: ml_lcd(s, -FAR, end_), right=True)
+    ml_piece("strip-left", ML_LEFT, h, ml_strip_left, left=True, top_line=True)
+    ml_piece("strip-mid", ML_TILE, h, lambda s: ml_lcd(s, -FAR, ML_TILE + FAR), top_line=True)
+    ml_piece("strip-right", ML_RIGHT, h, lambda s: ml_lcd(s, -FAR, end_), right=True, top_line=True)
     ml_piece("seek-left", ML_LEFT, ML_SEEK_H, lambda s: ml_groove(s, ML_LCD[0] + 2, ML_LEFT + FAR), left=True)
     ml_piece("seek-mid", ML_TILE, ML_SEEK_H, lambda s: ml_groove(s, -FAR, ML_TILE + FAR))
     ml_piece("seek-right", ML_RIGHT, ML_SEEK_H, lambda s: ml_groove(s, -FAR, end_ - 2), right=True)
@@ -1059,16 +1243,12 @@ def centre(dx):
 
 
 def library_toml():
-    """The library in the playlist's frame, with its own title, its lists over the scroll groove."""
-    T.lines.append("\n# --- media library, in the playlist's frame ---")
-    T.table("[[window]]", key="library", placement="docked", empty_press="nothing", wheel_scrolls_list=True)
-    T.table("[window.normal]", size=[400, 232], resize_step=[25, 29], see_through=True, cursor="pnormal")
+    """The library in the playlist's frame under the title bar, its lists over the scroll groove."""
+    window_head("media library, in the playlist's frame", id="library", placement="docked", empty_press="nothing",
+                wheel_scrolls_list=True)
+    normal_view([400, 232], "library", resize_step=[25, 29], see_through=True, cursor="pnormal")
     n, top, low, b = "normal", ML_LIST_TOP, f"end-{ML_BOTTOM_H + ML_SEEK_H}", f"end-{ML_BOTTOM_H}"
-    T.el(n, type="image", edges=[0, 0, 25, TOP_H], normal="pl/top-left.svg")
-    T.el(n, type="image", edges=[25, 0, "end-25", TOP_H], normal="pl/top-tile.svg", fill="tile")
-    T.el(n, type="image", edges=["center-75", 0, "center+75", TOP_H], normal="ml/title.svg")
-    T.el(n, type="image", edges=["end-25", 0, "end", TOP_H], normal="pl/top-right.svg")
-    ml_row(n, "strip", ML_STRIP_TOP, ML_STRIP_H)
+    ml_row(n, "strip", BAR, ML_STRIP_TOP - BAR + ML_STRIP_H)
     T.el(n, type="image", edges=[0, top, LEFT_W, low], normal="pl/left.svg", fill="tile")
     T.el(n, type="image", edges=[f"end-{RIGHT_W}", top, "end", low], normal="pl/right.svg", fill="tile")
     ml_row(n, "seek", low, ML_SEEK_H)
@@ -1076,14 +1256,10 @@ def library_toml():
     T.el(n, type="image", edges=[125, b, "end-150", "end"], normal=part("pl/bottom-tile.svg", 0, 2, 25, ML_BOTTOM_H), fill="tile")
     T.el(n, type="image", edges=[0, b, 125, "end"], normal=part("ml/bottom-left.svg", 0, 2, 125, ML_BOTTOM_H))
     T.el(n, type="image", edges=["end-150", b, "end", "end"], normal=part("ml/bottom-right.svg", 0, 2, 150, ML_BOTTOM_H))
-    T.el(n, type="drag", edges=[0, 0, "end-22", 18], double="toggle-library-maximize", cursor="ptbar")
-    T.el(n, type="button", edges=["end-20", 5, "end-12", 13], **look2("common/max.svg", 8, 8), click="toggle-library-maximize",
-         tip="Maximize")
-    title_buttons(None, "toggle-library-window")
+    T.el(n, type="drag", edges=[0, 0, "end", BAR], double="toggle-library-maximize", cursor="ptbar")
     # the display: the play state, the clock, the song, the rates and the visualizer
     cx, cy = ML_CLOCK
-    for i, flag in enumerate(("playing", "paused", "stopped")):
-        T.el(n, type="image", rect=[20, cy, 12, 9], normal=part("main/status.svg", 12 * i, 0, 12, 9), show=flag)
+    status_icons(n, 20, cy)
     T.el(n, type="clock", rect=[cx, cy, 64, 13], hide="stopped")
     T.el(n, type="button", rect=[cx, cy, 64, 13], press="toggle-time-mode", menu="time")
     T.el(n, type="marquee", rect=[16, ML_TITLE_ROW, ML_VIS_X - 24, 11], area=[2, 2, ML_VIS_X - 28, 7], double="file-info",
@@ -1097,23 +1273,71 @@ def library_toml():
     T.el(n, type="library", edges=[LEFT_W, top, "end-9", low], menu="library", thumb=look2("pl/scroll-thumb.svg", 6, 18))
     # the position bar along the band's groove
     y0 = ML_BOTTOM_H + ML_SEEK_H - 3
-    T.el(n, type="slider", edges=[ML_LCD[0] + 2, f"end-{y0}", f"end-{ML_LCD_END + 2}", f"end-{y0 - 9}"], value="position",
-         thumb=look2("main/seek-thumb.svg", 28, 9), thumb_len=28, live=False, show="seekable", cursor="posbar", menu="seek")
+    seek_slider(n, {"edges": [ML_LCD[0] + 2, f"end-{y0}", f"end-{ML_LCD_END + 2}", f"end-{y0 - SEEK_THUMB[1]}"]})
     T.el(n, type="text", edges=[14, "end-25", 104, "end-18"], text="library-status")
     # the main window's transport in the middle; Play plays the track picked in the library
-    d, mid = TRANSPORT_D, (TRANSPORT[0][1] + TRANSPORT[-1][1]) // 2
-    for name, cx_, _, act, menu, tip in TRANSPORT:
-        if act["click"] == "play":
-            act, tip = act | {"click": "library-play"}, "Play the picked track"
-        x, y = cx_ - mid - d // 2, ML_BOTTOM_H // 2 + 1 + d // 2
-        T.el(n, type="button", edges=[centre(x), f"end-{y}", centre(x + d), f"end-{y - d}"], **look2(f"main/{name}.svg", d, d),
-             hit=part(f"main/{name}.svg", 2 * d, 0, d, d), **act, menu=menu, tip=tip)
-    T.el(n, type="slider", edges=["end-124", "end-23", f"end-{124 - VOLUME_W}", f"end-{23 - VOLUME_H}"], value="volume",
-         track={"file": "main/volume.svg", "first": [0, 0, VOLUME_W, VOLUME_H], "step": [0, VOLUME_H], "count": VOLUME_FRAMES},
-         thumb=look2("main/vol-thumb.svg", 13, 8), thumb_len=13, reset=200, wheel_step=8, cursor="volbal", tip="Volume")
+    d = TRANSPORT_D
+    mid = (TRANSPORT_X[0] + TRANSPORT_X[-1]) // 2
+
+    def place(i, _):
+        x, y = TRANSPORT_X[i] - mid - d // 2, ML_BOTTOM_H // 2 + 1 + d // 2
+        return {"edges": [centre(x), f"end-{y}", centre(x + d), f"end-{y - d}"]}
+
+    transport_buttons(n, place, play_cmd="library-play", play_tip="Play the picked track")
+    volume_slider(n, {"edges": ["end-124", "end-23", f"end-{124 - VOLUME_W}", f"end-{23 - VOLUME_H}"]})
     T.el(n, type="button", edges=["end-44", "end-29", f"end-{44 - FOLDER_W}", "end-11"], menu_release="library",
          tip="Library Menu")
     T.el(n, type="resize", edges=["end-16", "end-14", "end", "end"], cursor="psize")
+    bar_buttons((("right", SECOND_AT, "max", {"click": "toggle-library-maximize", "tip": "Maximize"}),
+                 close_button("toggle-library-window", "pclose")), shaded=False)
+
+
+# --- plug-in windows ---------------------------------------------------------------------------------
+# The frame of every plug-in window: the title bar, the playlist's left side and its mirror, and a thin bottom.
+PLUGIN_BOTTOM = 8
+PLUGIN_ROWS = ("#181e27", "#d2d5dd", "#b2b8c4", "#b2b8c4", "#8d94a2", "#6d7483", "#5f6775", "#000000")
+
+
+def plugin_art():
+    side("left", LEFT_COLS)
+    s = Svg(LEFT_W, 29)
+    columns(s, 0, 0, 29, LEFT_COLS[::-1])
+    s.save("plugin/right.svg")
+    h = PLUGIN_BOTTOM
+    for name, w, corner in (("bottom-left", 8, "bl"), ("bottom-mid", 8, None), ("bottom-right", 16, "br")):
+        s = Svg(w, h)
+        shape = {"bl": f"M0 0 H{w} V{h} H4 A4 4 0 0 1 0 {h - 4} Z",
+                 "br": f"M0 0 H{w} V{h - 4} A4 4 0 0 1 {w - 4} {h} H0 Z"}.get(corner, f"M0 0 H{w} V{h} H0 Z")
+        s.add(f"<g {clip(s, shape)}>")
+        bands(s, 0, 0, w, PLUGIN_ROWS)
+        if corner == "bl":
+            columns(s, 0, 0, h, LEFT_COLS[:5])
+        if corner == "br":
+            columns(s, w - 5, 0, h, LEFT_COLS[4::-1])
+            for k in range(2):
+                s.add(f'<path d="M{w - 11 + 3 * k} {h - 1} L{w - 6} {h - 6 + 3 * k}" stroke="#3c424e" stroke-width="1.2"/>')
+        s.add("</g>")
+        if corner:
+            edge = (f"M0.5 0 V{h - 4} A3.5 3.5 0 0 0 4 {h - 0.5} H{w}" if corner == "bl" else
+                    f"M{w - 0.5} 0 V{h - 4} A3.5 3.5 0 0 1 {w - 4} {h - 0.5} H0")
+            s.add(f'<path d="{edge}" fill="none" stroke="{OUTLINE}"/>')
+        s.save(f"plugin/{name}.svg")
+
+
+def plugin_window():
+    plugin_art()
+    window_head("plug-in windows", id="plugin", placement="docked", empty_press="nothing")
+    normal_view([100, 50], resize_step=[1, 1], cursor="pnormal")
+    n, s, b = "normal", LEFT_W, PLUGIN_BOTTOM
+    T.el(n, type="image", edges=[0, BAR, s, f"end-{b}"], normal="pl/left.svg", fill="tile")
+    T.el(n, type="image", edges=[f"end-{s}", BAR, "end", f"end-{b}"], normal="plugin/right.svg", fill="tile")
+    T.el(n, type="image", edges=[0, f"end-{b}", 8, "end"], normal="plugin/bottom-left.svg")
+    T.el(n, type="image", edges=[8, f"end-{b}", "end-16", "end"], normal="plugin/bottom-mid.svg", fill="tile")
+    T.el(n, type="image", edges=["end-16", f"end-{b}", "end", "end"], normal="plugin/bottom-right.svg")
+    T.el(n, type="drag", edges=[0, 0, "end", BAR], cursor="ptbar")
+    T.el(n, type="content", edges=[s, BAR, f"end-{s}", f"end-{b}"])
+    T.el(n, type="resize", edges=["end-10", "end-8", "end", "end"], cursor="psize")
+    bar_buttons((close_button("close-window", "pclose"),), shaded=False)
 
 
 # --- skin ----------------------------------------------------------------------------------------
@@ -1125,12 +1349,12 @@ def vis_colors():
 
 
 def main():
-    T.lines.append("# Popamp Steel: silver and navy, after the modern players of the 2000s.")
+    T.lines.append("# Popamp Steel: silver and navy, after the modern players of the 2000s, for Popamp 1.4.0.")
     T.lines.append("# Generated by tools/gen_steel_skin.py; own artwork and pixel fonts.")
-    T.table("[meta]", name="Popamp Steel", author="Popamp", format_version=1, min_popamp="1.0.0")
-    T.table("[sheets]", eqmain="eq/eqmain.svg")
+    T.table("[meta]", name="Popamp Steel", author="Popamp", format_version=1, min_popamp="1.4.0")
     T.table("[text]", font="fonts/display.ttf", size=7, color=named(LCD_TEXT))
     T.table("[clock]", font="fonts/clock.ttf", size=13, color=named(LCD_TEXT))
+    T.table("[title]", size=9, color="#e4e6ec")
     T.table("[playlist]", normal=named("#d4dbe8"), current=named("#9fb6e6"), normal_bg=named(LIST_BG),
             selected_bg=named(LIST_SEL))
     T.table("[vis]", colors=[named(c) for c in vis_colors()])
@@ -1138,9 +1362,15 @@ def main():
     os.makedirs(os.path.join(skinsvg.OUT, "fonts"), exist_ok=True)
     pf.save_ttf(pf.DISPLAY, os.path.join(skinsvg.OUT, "fonts/display.ttf"), "Popamp Steel Display", rise=1)
     pf.save_ttf(pf.CLOCK, os.path.join(skinsvg.OUT, "fonts/clock.ttf"), "Popamp Steel Clock", gap=3)
+    controls_art()
+    title_art()
+    shade_art()
+    title_bar_toml()
+    main_shade()
+    eq_shade()
+    playlist_shade()
     main_art()
     main_toml()
-    main_shade()
     # Right after the main window: its bar view is part of the same window.
     bar_art()
     bar_toml()
@@ -1150,8 +1380,8 @@ def main():
     playlist_toml()
     library_art()
     library_toml()
+    plugin_window()
     T.lines[meta_end:meta_end] = colour_sets()
     T.save()
-
 
 main()

@@ -12,7 +12,25 @@ A silver and navy skin laid out like the "modern" players of the 2000s: a dotted
 ![Popamp Steel: main window, equalizer and playlist in every colour set, and the bar below](preview.png)
 
 A vector skin for [Popamp](https://github.com/popamp/popamp), skin format
-version 1. All artwork is the skin's own.
+version 1, for Popamp 1.4.0 or newer. All artwork is the skin's own.
+
+## Its files
+
+- `skin.toml`: the windows, their elements and the colour sets.
+- `title/`: the navy title bar every window shares, its buttons and each
+  window's name; the windows differ only in their name.
+- `shade/`: the strip a shaded window becomes, the same for every window,
+  with the grooves and displays set into it.
+- `controls/`: the controls, one file each, with all their states:
+  `transport.svg` (Previous, Play, Pause, Stop, Next, Open),
+  `toggles.svg` (Shuffle, Repeat, EQ, PL), `volume.svg`, `balance.svg`,
+  `position.svg`, `eq-slider.svg` and `eq-buttons.svg` (ON, AUTO,
+  PRESETS). Every window and view takes its controls from here, so each is
+  drawn once, at the size the bar view needs.
+- `main/`, `bar/`, `eq/`, `pl/`, `ml/`, `plugin/`: what is the main
+  window's, the bar view's, the equalizer's, the playlist's, the media
+  library's and the plug-in windows' own.
+- `fonts/`: the skin's pixel fonts for the displays.
 
 ## Window or bar
 
@@ -20,25 +38,28 @@ The main window has a second view: a bar across the screen, at its top or
 bottom edge, with the main window's own buttons, toggles and volume and
 two displays: the play state, time and analyzer, and the song title over
 the seek groove, which stretches with the screen. Switch between the two
-in the main menu's "Toolbar mode". This needs Popamp 1.0.0 or newer.
+in the main menu's "Toolbar mode".
 
 ## Colours
 
 The skin comes in four colours: Navy (as drawn), Emerald, Ruby and
 Graphite. Pick one in the main menu's "Colours". A set changes the navy
 of the displays, the lamps, the playlist's title bar and its list, and
-keeps the silver body; Graphite keeps only a trace of blue. This needs
-Popamp 1.0.0 or newer.
+keeps the silver body; Graphite keeps only a trace of blue.
 
 ## Media library
 
 The media library window has the playlist's frame, its buttons and its
-display, with its own "MEDIA LIBRARY" title in the playlist's lettering.
-This needs Popamp 1.0.0 or newer.
+display, under the title bar every window shares, with its own name.
+
+## Plug-in windows
+
+Plug-in panels and visualizers open in Steel's frame: the shared title bar
+with the panel's name, the playlist's sides and a thin bottom.
 
 ## Install
 
-With Popamp 1.0.0 or newer from [apt.popamp.app](https://apt.popamp.app):
+With Popamp 1.4.0 or newer from [apt.popamp.app](https://apt.popamp.app):
 
 ```sh
 sudo apt install popamp-skin-steel

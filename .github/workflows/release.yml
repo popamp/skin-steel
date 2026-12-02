@@ -15,5 +15,5 @@ jobs:
   release:
     uses: popamp/apt/.github/workflows/addon-release.yml@main
     with:
-      min-popamp: "1.2.0"   # the bar, the colour sets and the library's commands
+      min-popamp: "1.4.0"   # the skin format of Popamp 1.4.0: window ids, shared bars, the plug-in frame
     secrets: inherit
