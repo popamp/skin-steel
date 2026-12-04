@@ -15,5 +15,5 @@ jobs:
   release:
     uses: popamp/apt/.github/workflows/addon-release.yml@main
     with:
-      min-popamp: "1.4.0"   # the skin format of Popamp 1.4.0: window ids, shared bars, the plug-in frame
+      min-popamp: "1.4.2"   # the skin format of Popamp 1.4.0 (window ids, shared bars, the plug-in frame); 1.4.2 draws see-through plug-in windows
     secrets: inherit

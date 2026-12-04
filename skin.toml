@@ -5,7 +5,7 @@
 name = "Popamp Steel"
 author = "Popamp"
 format_version = 1
-min_popamp = "1.4.0"
+min_popamp = "1.4.2"
 
 [text]
 font = "fonts/display.ttf"
