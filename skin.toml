@@ -657,6 +657,7 @@ menu = "repeat"
 tip = "Toggle Repeat"
 
 [window.shade]
+see_through = true
 size = [275, 14]
 cursor = "wsnormal"
 shade_bar = "main"
@@ -1195,6 +1196,7 @@ cursor = "eqslid"
 menu = "eq-presets"
 
 [window.shade]
+see_through = true
 size = [275, 14]
 cursor = "eqnormal"
 shade_bar = "eq"
@@ -1437,6 +1439,7 @@ pressed = { file = "pl/item-lload.svg", area = [21, 0, 21, 18] }
 click = "playlist-open"
 
 [window.shade]
+see_through = true
 size = [275, 14]
 resize_step = [25, 0]
 cursor = "pnormal"
@@ -1771,6 +1774,7 @@ empty_press = "nothing"
 size = [100, 50]
 resize_step = [1, 1]
 cursor = "pnormal"
+see_through = true
 title_bar = "title"
 
 [[window.normal.element]]

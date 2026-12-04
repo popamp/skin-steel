@@ -753,7 +753,7 @@ def main_toml():
     transport_buttons(n, lambda i, _: {"rect": [TRANSPORT_X[i] - d // 2, TRANSPORT_Y - d // 2, d, d]})
     for name, x in (("shuffle", 171), ("repeat", 209)):
         toggle(n, name, lambda w, h, x=x: {"rect": [x, 85, w, h]})
-    T.table("[window.shade]", size=[W, SHADE_H], cursor="wsnormal", shade_bar="main")
+    T.table("[window.shade]", see_through=True, size=[W, SHADE_H], cursor="wsnormal", shade_bar="main")
     bar_buttons((("left", MENU_AT, "menu", {"menu_press": "main", "cursor": "mainmenu", "tip": "Main Menu"}),
                  ("right", THIRD_AT, "min", {"click": "minimize", "cursor": "min", "tip": "Minimize"}),
                  shade_button("toggle-windowshade", "winbut"), close_button("exit")))
@@ -960,7 +960,7 @@ def eq_toml():
         T.el(n, type="slider", rect=[cx - 5, EQ_TOP - 5, kw, EQ_LOW - EQ_TOP + 10], value=value, vertical=True,
              thumb=look_pair("controls/eq-slider.svg", 0, 0, kw, kh), thumb_len=kh, reset=31, wheel_step=-2,
              cursor="eqslid", menu="eq-presets")
-    T.table("[window.shade]", size=[W, SHADE_H], cursor="eqnormal", shade_bar="eq")
+    T.table("[window.shade]", see_through=True, size=[W, SHADE_H], cursor="eqnormal", shade_bar="eq")
     bar_buttons((shade_button("toggle-eq-shade"), close_button("toggle-eq-window", "eqclose")), titled=False)
 
 
@@ -1158,7 +1158,7 @@ def playlist_toml():
     for _, left, _, items in PL_MENUS:
         popup(left, left + OVAL_W, f"end-{H - 86}", f"end-{H - 86 - OVAL_H}", OVAL_W, items)
     popup("end-44", f"end-{44 - FOLDER_W}", "end-29", "end-11", FOLDER_W, LIST_MENU)
-    T.table("[window.shade]", size=[W, SHADE_H], resize_step=[25, 0], cursor="pnormal", shade_bar="playlist")
+    T.table("[window.shade]", see_through=True, size=[W, SHADE_H], resize_step=[25, 0], cursor="pnormal", shade_bar="playlist")
     bar_buttons((shade_button("toggle-pl-shade", "pwinbut"), close_button("toggle-playlist-window", "pclose")))
 
 
@@ -1347,7 +1347,7 @@ def plugin_art():
 def plugin_window():
     plugin_art()
     window_head("plug-in windows", id="plugin", placement="docked", empty_press="nothing")
-    normal_view([100, 50], resize_step=[1, 1], cursor="pnormal")
+    normal_view([100, 50], resize_step=[1, 1], cursor="pnormal", see_through=True)
     n, s, b = "normal", LEFT_W, PLUGIN_BOTTOM
     T.el(n, type="image", edges=[0, BAR, s, f"end-{b}"], normal="pl/left.svg", fill="tile")
     T.el(n, type="image", edges=[f"end-{s}", BAR, "end", f"end-{b}"], normal="plugin/right.svg", fill="tile")
